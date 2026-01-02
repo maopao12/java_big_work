@@ -5,92 +5,247 @@
     <title>营销及服务管理系统 - 登录</title>
     <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
     <style>
-        /* --- 1. 动态渐变背景动画 --- */
+        /* --- 1. 整体动态背景 --- */
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            /* 糖果色动态渐变 */
+            background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%, #fbc2eb 100%);
+            background-size: 400% 400%;
+            animation: gradientBG 10s ease infinite;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
         @keyframes gradientBG {
             0% { background-position: 0% 50%; }
             50% { background-position: 100% 50%; }
             100% { background-position: 0% 50%; }
         }
 
-        body {
-            margin: 0;
-            padding: 0;
-            font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
-            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
-            background-size: 400% 400%;
-            animation: gradientBG 15s ease infinite;
-            height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            overflow: hidden;
+        /* --- 2. 登录卡片容器 --- */
+        .login-wrapper {
+            position: relative;
+            margin-top: 50px; /* 给上面的熊腾点位置 */
         }
 
-        /* --- 2. 磨砂玻璃质感卡片 --- */
+        /* 磨砂玻璃质感卡片 */
         .login-card {
             width: 400px;
-            padding: 40px;
-            background: rgba(255, 255, 255, 0.85); /* 半透明白 */
-            backdrop-filter: blur(10px); /* 磨砂效果 */
-            border-radius: 15px;
-            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            padding: 40px 40px 20px 40px;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
             text-align: center;
+            position: relative;
+            z-index: 2; /* 保证卡片在熊的下巴上面 */
         }
 
         .login-title {
-            font-size: 26px;
+            font-size: 24px;
             font-weight: bold;
-            color: #333;
-            margin-bottom: 30px;
+            color: #444;
+            margin-bottom: 25px;
+            letter-spacing: 1px;
         }
 
-        /* 链接样式 */
+        /* --- 3. 纯CSS绘制的小白熊 --- */
+        .bear-box {
+            position: absolute;
+            top: -90px; /* 趴在卡片顶端 */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 140px;
+            height: 100px;
+            z-index: 1; /* 在卡片后面一点 */
+        }
+
+        .bear-face {
+            width: 120px;
+            height: 90px;
+            background: #fff;
+            border-radius: 50% 50% 40% 40%;
+            position: relative;
+            margin: 0 auto;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.05);
+        }
+
+        /* 耳朵 */
+        .ear {
+            width: 35px;
+            height: 35px;
+            background: #fff;
+            border-radius: 50%;
+            position: absolute;
+            top: -5px;
+            z-index: -1;
+        }
+        .ear.left { left: 0; }
+        .ear.right { right: 0; }
+        .ear::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: #f7d7da; /* 粉色内耳 */
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* 眼睛区域 */
+        .eyes-row {
+            position: absolute;
+            top: 35px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+        }
+        .eye {
+            width: 24px;
+            height: 24px;
+            background: #333;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+        }
+        /* 眼珠 (白色反光 + 黑色瞳孔逻辑) - 这里简化为眼球转动 */
+        .eye-ball {
+            width: 10px;
+            height: 10px;
+            background: #fff;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* 鼻子 */
+        .nose {
+            width: 16px;
+            height: 10px;
+            background: #333;
+            border-radius: 50%;
+            position: absolute;
+            top: 55px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        .mouth {
+            width: 30px;
+            height: 15px;
+            border-bottom: 3px solid #333;
+            border-radius: 50%;
+            position: absolute;
+            top: 58px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        /* 小手趴着 */
+        .hand {
+            width: 35px;
+            height: 30px;
+            background: #fff;
+            border-radius: 50%;
+            position: absolute;
+            bottom: -15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            z-index: 3;
+        }
+        .hand.left { left: 10px; transform: rotate(20deg); }
+        .hand.right { right: 10px; transform: rotate(-20deg); }
+
+
+        /* 链接样式优化 */
         .action-links {
-            margin-top: 15px;
+            margin-top: 20px;
             display: flex;
             justify-content: space-between;
-            font-size: 14px;
+            font-size: 13px;
+            padding: 0 10px;
         }
         .link-text {
-            color: #409EFF;
+            color: #66b1ff;
             cursor: pointer;
-            text-decoration: none;
+            transition: all 0.3s;
         }
         .link-text:hover {
-            text-decoration: underline;
+            color: #409EFF;
+            transform: scale(1.05);
         }
         .admin-link {
-            color: #909399; /* 管理员链接颜色淡一点 */
+            color: #c0c4cc;
+        }
+        .admin-link:hover {
+            color: #909399;
+        }
+
+        /* 按钮动画 */
+        .el-button--primary {
+            background: linear-gradient(to right, #4facfe 0%, #00f2fe 100%);
+            border: none;
+            transition: all 0.3s ease;
+        }
+        .el-button--primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(79, 172, 254, 0.4);
         }
     </style>
 </head>
 <body>
 
 <div id="app">
-    <div class="login-card">
-        <div class="login-title">普通员工登录</div>
+    <div class="login-wrapper">
+        <div class="bear-box">
+            <div class="ear left"></div>
+            <div class="ear right"></div>
+            <div class="bear-face">
+                <div class="eyes-row">
+                    <div class="eye"><div class="eye-ball" ref="leftEye"></div></div>
+                    <div class="eye"><div class="eye-ball" ref="rightEye"></div></div>
+                </div>
+                <div class="nose"></div>
+                <div class="mouth"></div>
+            </div>
+            <div class="hand left"></div>
+            <div class="hand right"></div>
+        </div>
 
-        <el-form :model="staffForm" status-icon ref="staffForm" @submit.native.prevent>
-            <el-form-item>
-                <el-input prefix-icon="el-icon-user" v-model="staffForm.username" placeholder="请输入员工账号"></el-input>
-            </el-form-item>
-            <el-form-item>
-                <el-input prefix-icon="el-icon-lock" v-model="staffForm.password" type="password" placeholder="请输入密码" show-password></el-input>
-            </el-form-item>
-            <el-form-item>
-                <el-button type="primary" style="width: 100%; font-size: 16px;" @click="handleLogin('staff')" :loading="loading">
-                    登 录
-                </el-button>
-            </el-form-item>
-        </el-form>
+        <div class="login-card">
+            <div class="login-title">营销服务管理系统</div>
 
-        <div class="action-links">
-            <span class="link-text" @click="showRegister = true">注册新账号</span>
-            <span class="link-text admin-link" @click="showAdminLogin = true">管理员登录</span>
+            <el-form :model="staffForm" status-icon ref="staffForm" @submit.native.prevent>
+                <el-form-item>
+                    <el-input prefix-icon="el-icon-user" v-model="staffForm.username" placeholder="请输入员工账号"></el-input>
+                </el-form-item>
+                <el-form-item>
+                    <el-input prefix-icon="el-icon-lock" v-model="staffForm.password" type="password" placeholder="请输入密码" show-password></el-input>
+                </el-form-item>
+                <el-form-item>
+                    <el-button type="primary" style="width: 100%; font-size: 16px; border-radius: 25px;" @click="handleLogin('staff')" :loading="loading">
+                        登 录
+                    </el-button>
+                </el-form-item>
+            </el-form>
+
+            <div class="action-links">
+                <span class="link-text" @click="showRegister = true">注册新账号</span>
+                <span class="link-text admin-link" @click="showAdminLogin = true">管理员入口</span>
+            </div>
         </div>
     </div>
 
-    <el-dialog title="管理员登录" :visible.sync="showAdminLogin" width="30%" center>
+    <el-dialog title="管理员登录" :visible.sync="showAdminLogin" width="30%" center append-to-body>
         <el-form :model="adminForm">
             <el-form-item label="管理员账号">
                 <el-input v-model="adminForm.username" prefix-icon="el-icon-s-custom" placeholder="admin"></el-input>
@@ -105,8 +260,8 @@
         </span>
     </el-dialog>
 
-    <el-dialog title="员工注册申请" :visible.sync="showRegister" width="30%">
-        <el-form :model="regForm" label-width="80px">
+    <el-dialog title="员工注册申请" :visible.sync="showRegister" width="400px" center append-to-body>
+        <el-form :model="regForm" label-width="60px" size="small">
             <el-form-item label="账号">
                 <el-input v-model="regForm.username" placeholder="用于登录的用户名"></el-input>
             </el-form-item>
@@ -145,30 +300,47 @@
             return {
                 loading: false,
                 showRegister: false,
-                showAdminLogin: false, // 控制管理员弹窗
-
-                // 普通员工表单
-                staffForm: {
-                    username: '',
-                    password: ''
-                },
-                // 管理员表单
-                adminForm: {
-                    username: '',
-                    password: ''
-                },
-                // 注册表单
-                regForm: {
-                    username: '',
-                    name: '',
-                    sex: '男',
-                    birthday: '',
-                    phone: ''
-                }
+                showAdminLogin: false,
+                staffForm: { username: '', password: '' },
+                adminForm: { username: '', password: '' },
+                regForm: { username: '', name: '', sex: '男', birthday: '', phone: '' }
             }
         },
+        mounted() {
+            window.addEventListener('mousemove', this.moveEyes);
+        },
+        beforeDestroy() {
+            window.removeEventListener('mousemove', this.moveEyes);
+        },
         methods: {
-            // 通用登录方法，type 为 'staff' 或 'admin'
+
+            moveEyes(event) {
+
+                const eyes = [this.$refs.leftEye, this.$refs.rightEye];
+
+                eyes.forEach(eye => {
+                    if (!eye) return;
+
+                    const rect = eye.getBoundingClientRect();
+                    const eyeCenterX = rect.left + rect.width / 2;
+                    const eyeCenterY = rect.top + rect.height / 2;
+
+                    const angle = Math.atan2(event.clientY - eyeCenterY, event.clientX - eyeCenterX);
+
+                    const distance = Math.min(
+                        3,
+                        Math.hypot(event.clientX - eyeCenterX, event.clientY - eyeCenterY)
+                    );
+
+                    // 计算新的 X Y 偏移
+                    const x = Math.cos(angle) * distance;
+                    const y = Math.sin(angle) * distance;
+
+                    // 应用位移
+                    eye.style.transform = `translate(${x}px, ${y}px)`;
+                });
+            },
+
             handleLogin(type) {
                 let form = (type === 'admin') ? this.adminForm : this.staffForm;
 
@@ -178,12 +350,10 @@
                 }
 
                 this.loading = true;
-
-                // 使用 URLSearchParams 模拟表单提交格式，适配后端 @RequestParam
                 let params = new URLSearchParams();
                 params.append('username', form.username);
                 params.append('password', form.password);
-                params.append('loginType', type); // 关键：告诉后端我是谁
+                params.append('loginType', type);
 
                 axios.post('/login', params)
                     .then(res => {
@@ -193,17 +363,14 @@
                         if (result === 'error') {
                             this.$message.error('账号或密码错误');
                         } else if (result === 'role_error') {
-                            // 后端返回的角色不匹配错误
                             if (type === 'admin') {
                                 this.$message.error('您不是管理员，无法从此入口登录！');
                             } else {
                                 this.$message.warning('管理员请点击下方的“管理员登录”入口');
                             }
                         } else {
-                            // 登录成功
                             this.$message.success('登录成功，正在跳转...');
                             setTimeout(() => {
-                                // 根据后端返回的职位（或原本的登录类型）进行跳转
                                 if (result === '管理员') {
                                     window.location.href = '/leader/leader.html';
                                 } else {
@@ -219,7 +386,6 @@
                     });
             },
 
-            // 注册逻辑 (保持不变)
             handleRegister() {
                 if(!this.regForm.username || !this.regForm.name) {
                     this.$message.warning('请填写账号和姓名');

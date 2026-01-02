@@ -1,6 +1,7 @@
 package com.example.javabigwork.entity.clientVisitInfo;
 
 import com.example.javabigwork.entity.client.Client;
+import com.example.javabigwork.entity.keyContact.KeyContact;
 import com.example.javabigwork.entity.staff.Staff;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
@@ -20,6 +21,13 @@ public class ClientVisitInfo { // 客户来访信息
     @JoinColumn(name = "client_id")
     @JsonIgnoreProperties({"clientVisitInfos", "projectChances", "contracts", "afterSales", "keyContacts", "bids"})
     private Client client;
+
+
+    @ManyToOne
+    @JoinColumn(name = "key_contact_id") // 对应数据库新加的 key_contact_id 字段
+    @JsonIgnoreProperties({"client", "projectChances", "contracts", "afterSales"}) // 防止循环引用
+    private KeyContact keyContact;
+
 
     private String state;
 

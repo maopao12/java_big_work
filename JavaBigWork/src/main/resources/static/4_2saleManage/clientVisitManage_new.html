@@ -9,8 +9,13 @@
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <style>
         body { margin: 10px; background-color: #fff; }
-        /* 按钮组样式优化 */
         .op-btn-group .el-button { padding: 7px 10px; }
+        .contact-box {
+            border: 1px dashed #dcdfe6;
+            padding: 15px;
+            border-radius: 5px;
+            background-color: #fcfcfc;
+        }
     </style>
 </head>
 <body>
@@ -25,8 +30,14 @@
                     <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增记录</el-button>
                 </div>
                 <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
-                    <el-table-column prop="client.name" label="客户名称"></el-table-column>
-                    <el-table-column prop="liaisonMan.name" label="联络员"></el-table-column>
+                    <el-table-column prop="client.name" label="客户名称" width="150"></el-table-column>
+                    <el-table-column label="关键人物" width="120">
+                        <template slot-scope="scope">
+                            <el-tag size="mini" type="info" v-if="scope.row.keyContact">{{ scope.row.keyContact.name }}</el-tag>
+                            <span v-else style="color:#ccc">未关联</span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="liaisonMan.name" label="联络员" width="100"></el-table-column>
                     <el-table-column prop="visitTime" label="来访日期" width="120"></el-table-column>
                     <el-table-column prop="visitForWhat" label="来访目的"></el-table-column>
                     <el-table-column prop="state" label="当前状态" width="100">
@@ -54,6 +65,11 @@
 
                 <el-table :data="pendingList" border stripe style="width: 100%" v-loading="loading">
                     <el-table-column prop="client.name" label="客户名称"></el-table-column>
+                    <el-table-column label="关键人物" width="120">
+                        <template slot-scope="scope">
+                            <el-tag size="mini" type="info" v-if="scope.row.keyContact">{{ scope.row.keyContact.name }}</el-tag>
+                        </template>
+                    </el-table-column>
                     <el-table-column prop="liaisonMan.name" label="提交人"></el-table-column>
                     <el-table-column label="申请类型" width="150">
                         <template slot-scope="scope">
@@ -86,18 +102,86 @@
         </el-tabs>
     </el-card>
 
-    <el-dialog :title="formTitle" :visible.sync="dialogVisible" width="50%">
-        <el-form :model="form" label-width="100px">
+    <el-dialog :title="formTitle" :visible.sync="dialogVisible" width="55%">
+        <el-form :model="form" label-width="100px" size="small">
             <el-form-item label="客户名称">
-                <el-select v-model="selectedClientIndex" filterable placeholder="请选择客户" style="width: 100%;">
+                <el-select v-model="selectedClientIndex" filterable placeholder="请选择客户" style="width: 100%;" @change="onClientChange">
                     <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="index"></el-option>
                 </el-select>
             </el-form-item>
+
             <el-form-item label="联络员">
                 <el-select v-model="selectedStaffId" filterable placeholder="请选择员工" style="width: 100%;">
                     <el-option v-for="item in staffList" :key="item.id" :label="item.name" :value="item.id"></el-option>
                 </el-select>
             </el-form-item>
+
+            <el-form-item label="关键人物" required>
+                <div class="contact-box">
+                    <el-radio-group v-model="contactMode" style="margin-bottom: 15px;">
+                        <el-radio label="exist">选择已有人物</el-radio>
+                        <el-radio label="new">新增关键人物</el-radio>
+                    </el-radio-group>
+
+                    <div v-if="contactMode === 'exist'">
+                        <el-select v-model="selectedContactId" placeholder="请选择该公司的关键人物" style="width: 100%;" :disabled="!selectedClientIndex && selectedClientIndex !== 0">
+                            <el-option v-for="c in contactList" :key="c.id" :label="c.name + ' (' + (c.post||'无职位') + ')'" :value="c.id"></el-option>
+                        </el-select>
+                        <div v-if="contactList.length === 0 && selectedClientIndex !== null" style="color: #F56C6C; font-size: 12px; margin-top: 5px;">
+                            该公司暂无关键人物，请选择“新增”
+                        </div>
+                    </div>
+
+                    <div v-if="contactMode === 'new'">
+                        <el-row :gutter="20">
+                            <el-col :span="12">
+                                <el-input v-model="newContact.name" placeholder="姓名 (必填)"></el-input>
+                            </el-col>
+                            <el-col :span="12">
+                                <el-select v-model="newContact.gender" placeholder="性别">
+                                    <el-option label="男" value="男"></el-option>
+                                    <el-option label="女" value="女"></el-option>
+                                </el-select>
+                            </el-col>
+                        </el-row>
+                        <el-row :gutter="20" style="margin-top: 10px;">
+                            <el-col :span="12">
+                                <el-date-picker v-model="newContact.birthday" type="date" placeholder="生日 (必填)" value-format="yyyy-MM-dd" style="width: 100%;"></el-date-picker>
+                            </el-col>
+                            <el-col :span="12">
+                                <el-input v-model="newContact.phone" placeholder="电话"></el-input>
+                            </el-col>
+                        </el-row>
+
+                        <el-row :gutter="20" style="margin-top: 10px;">
+                            <el-col :span="8">
+                                <el-input v-model="newContact.post" placeholder="职位/职务"></el-input>
+                            </el-col>
+                            <el-col :span="8">
+                                <el-select v-model="newContact.maritalStatus" placeholder="婚姻状况">
+                                    <el-option label="未婚" value="未婚"></el-option>
+                                    <el-option label="已婚" value="已婚"></el-option>
+                                    <el-option label="离异" value="离异"></el-option>
+                                </el-select>
+                            </el-col>
+                            <el-col :span="8">
+                                <el-input v-model="newContact.hobbies" placeholder="个人爱好"></el-input>
+                            </el-col>
+                        </el-row>
+
+                        <el-row :gutter="20" style="margin-top: 10px;">
+                            <el-col :span="24">
+                                <span style="font-size:12px; color:#606266; margin-right:10px;">是否为主要联系人:</span>
+                                <el-radio-group v-model="newContact.isPrimaryContact">
+                                    <el-radio label="是">是</el-radio>
+                                    <el-radio label="否">否</el-radio>
+                                </el-radio-group>
+                            </el-col>
+                        </el-row>
+                    </div>
+                </div>
+            </el-form-item>
+
             <el-form-item label="来访时间">
                 <el-date-picker v-model="form.visitTime" type="date" value-format="yyyy-MM-dd" placeholder="选择日期" style="width: 100%;"></el-date-picker>
             </el-form-item>
@@ -128,7 +212,13 @@
                 dialogVisible: false, formTitle: '',
                 form: {},
                 clientList: [], staffList: [],
-                selectedClientIndex: null, selectedStaffId: null
+                selectedClientIndex: null, selectedStaffId: null,
+
+                contactMode: 'exist',
+                contactList: [],
+                selectedContactId: null,
+                // 初始化增加 isPrimaryContact: '否'
+                newContact: { name: '', gender: '男', birthday: '', phone: '', post: '', maritalStatus: '', hobbies: '', isPrimaryContact: '否' }
             }
         },
         mounted() {
@@ -162,6 +252,25 @@
                 axios.post('/client/getAll').then(res => this.clientList = res.data);
                 axios.get('/staff/getAll').then(res => this.staffList = res.data);
             },
+
+            onClientChange() {
+                let client = this.clientList[this.selectedClientIndex];
+                if (!client) return;
+
+                this.selectedContactId = null;
+                this.contactList = [];
+
+                axios.get('/keyContact/getByClientId', { params: { clientId: client.clientId } })
+                    .then(res => {
+                        this.contactList = res.data;
+                        if (this.contactList.length > 0) {
+                            this.contactMode = 'exist';
+                        } else {
+                            this.contactMode = 'new';
+                        }
+                    });
+            },
+
             getTagType(state) {
                 if(state === '待审核') return 'info';
                 if(state === '预约') return 'primary';
@@ -174,23 +283,60 @@
                 this.form = { id: 0, visitTime: '', visitForWhat: '', remark: '' };
                 this.selectedClientIndex = null;
                 this.selectedStaffId = null;
+
+                this.selectedContactId = null;
+                this.contactMode = 'exist';
+                // 重置时也要带上默认值
+                this.newContact = { name: '', gender: '男', birthday: '', phone: '', post: '', maritalStatus: '', hobbies: '', isPrimaryContact: '否' };
+                this.contactList = [];
+
                 this.dialogVisible = true;
             },
             handleEdit(row) {
                 this.formTitle = "编辑记录";
                 this.form = JSON.parse(JSON.stringify(row));
-                if(row.client) this.selectedClientIndex = this.clientList.findIndex(c => c.clientId === row.client.clientId);
-                if(row.liaisonMan) this.selectedStaffId = row.liaisonMan.id;
+                this.selectedStaffId = row.liaisonMan ? row.liaisonMan.id : null;
+
+                this.newContact = { name: '', gender: '男', birthday: '', phone: '', post: '', maritalStatus: '', hobbies: '', isPrimaryContact: '否' };
+                this.contactMode = 'exist';
+
+                if(row.client) {
+                    this.selectedClientIndex = this.clientList.findIndex(c => c.clientId === row.client.clientId);
+                    axios.get('/keyContact/getByClientId', { params: { clientId: row.client.clientId } })
+                        .then(res => {
+                            this.contactList = res.data;
+                            if (row.keyContact) {
+                                this.selectedContactId = row.keyContact.id;
+                            } else {
+                                this.selectedContactId = null;
+                            }
+                        });
+                } else {
+                    this.selectedClientIndex = null;
+                    this.contactList = [];
+                }
+
                 this.dialogVisible = true;
             },
             save() {
                 if(this.selectedClientIndex === null) return this.$message.warning("请选择客户");
                 if(!this.selectedStaffId) return this.$message.warning("请选择联络员");
 
-                this.form.client = this.clientList[this.selectedClientIndex];
-                this.form.liaisonMan = this.staffList.find(s => s.id === this.selectedStaffId);
+                let submitForm = JSON.parse(JSON.stringify(this.form));
+                submitForm.client = this.clientList[this.selectedClientIndex];
+                submitForm.liaisonMan = this.staffList.find(s => s.id === this.selectedStaffId);
 
-                axios.post('/clientVisit/save', this.form).then(res => {
+                if (this.contactMode === 'exist') {
+                    if (!this.selectedContactId) return this.$message.warning("请选择已有的关键人物");
+                    submitForm.keyContact = { id: this.selectedContactId };
+                } else {
+                    if (!this.newContact.name) return this.$message.warning("请填写关键人物姓名");
+                    if (!this.newContact.birthday) return this.$message.warning("请填写关键人物生日");
+                    this.newContact.id = 0;
+                    submitForm.keyContact = this.newContact;
+                }
+
+                axios.post('/clientVisit/save', submitForm).then(res => {
                     this.$message.success(res.data);
                     this.dialogVisible = false;
                     this.loadData();

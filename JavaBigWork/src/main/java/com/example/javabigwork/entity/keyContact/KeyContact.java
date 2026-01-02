@@ -21,9 +21,9 @@ public class KeyContact { // 客户关键人物
 
     @Column(nullable = false)
     @DateTimeFormat(pattern = "yyyy-MM-dd")
-    private Date birthday; // 生日（已有）
+    private Date birthday;
 
-    private String post; // 职务（已有）
+    private String post; // 职务
 
     // 婚姻状况
     private String maritalStatus;
@@ -33,6 +33,8 @@ public class KeyContact { // 客户关键人物
 
     // 备注
     private String remark;
+
+    private String state;
 
     private String superior; // 直接上级
 
@@ -47,5 +49,5 @@ public class KeyContact { // 客户关键人物
 
     @Column(nullable = false)
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private Date lastUpdateTime; // 最后一次修改时间
+    private Date lastUpdateTime;
 }

@@ -9,6 +9,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Date;
+import java.util.List; // 记得导入 List
 
 @RestController
 @RequestMapping("/keyContact")
@@ -21,12 +22,10 @@ public class KeyContactController {
     @Autowired
     private ClientRepository clientRepository;
 
-
     @PostMapping("/save")
     public String saveKeyContact(@RequestBody KeyContact keyContact) {
         try {
             keyContact.setLastUpdateTime(new Date());
-
 
             if(keyContact.getClient() != null && keyContact.getClient().getName() != null){
                 keyContact.setClient(clientRepository.findByName(keyContact.getClient().getName()));
@@ -42,9 +41,14 @@ public class KeyContactController {
 
     @GetMapping("/get")
     public Page<KeyContact> getKeyContact(@RequestParam String findCondition, @RequestParam Integer pageNumber, @RequestParam Integer pageSize) {
-        // 按最后更新时间倒序
         Pageable pageable = PageRequest.of(pageNumber, pageSize, Sort.by("lastUpdateTime").descending());
         return keyContactRepository.findByCondition("%" + findCondition + "%", pageable);
+    }
+
+
+    @GetMapping("/getByClientId")
+    public List<KeyContact> getByClientId(@RequestParam Integer clientId) {
+        return keyContactRepository.findByClientId(clientId);
     }
 
     @PostMapping("delete")

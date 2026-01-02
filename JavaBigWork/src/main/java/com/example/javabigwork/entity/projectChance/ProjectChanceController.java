@@ -32,6 +32,14 @@ public class ProjectChanceController extends PageTable {
     @Autowired
     private ProjectChanceSignupRepository signupRepository;
 
+    // --- 【新增部分】为了支持投标管理页面的下拉框 ---
+    // 注意：因为你的类没有加 @RequestMapping("/projectChance")，所以这里要写全路径
+    @PostMapping("/projectChance/getAll")
+    public List<ProjectChance> getAll() {
+        return projectChanceRepository.findAll();
+    }
+    // --- 【新增结束】 ---
+
     // 分页查询：type 参数决定查询逻辑
     @PostMapping("/findPageProjectChanceByKey")
     public Page findPageProjectChanceByKey(String pi, String ps, String nameKey,
@@ -181,6 +189,4 @@ public class ProjectChanceController extends PageTable {
         List<ProjectChanceSignup> list = signupRepository.findByStaffId(staff.getId());
         return list.stream().map(ProjectChanceSignup::getProjectId).toList();
     }
-
-
 }

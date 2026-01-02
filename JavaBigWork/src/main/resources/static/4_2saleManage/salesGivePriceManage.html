@@ -9,74 +9,104 @@
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <style>
         body { margin: 10px; background-color: #fff; }
+        .perm-btn {
+            position: fixed;
+            bottom: 40px;
+            right: 40px;
+            z-index: 999;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .perm-dialog .el-checkbox { margin: 10px 0; display: block; }
     </style>
 </head>
 <body>
 <div id="app">
     <el-card shadow="never">
         <div style="margin-bottom: 15px;">
-            <el-input v-model="equipmentName" placeholder="产品名称" style="width: 200px;" size="small" clearable></el-input>
-            <el-input v-model="clientName" placeholder="客户名称" style="width: 200px;" size="small" clearable></el-input>
-            <el-button type="primary" size="small" icon="el-icon-search" @click="find">查询</el-button>
-            <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增报价</el-button>
+            <span style="font-weight: bold; font-size: 16px; margin-right: 20px;">销售报价管理</span>
+
+            <el-input v-model="searchEquipment" placeholder="设备名称" style="width: 150px;" size="small" clearable></el-input>
+            <el-input v-model="searchClient" placeholder="客户名称" style="width: 150px;" size="small" clearable></el-input>
+
+            <el-button type="primary" size="small" icon="el-icon-search" @click="loadData" :disabled="!myPerm.canQuery">查询</el-button>
+            <el-button v-if="myPerm.canAdd" type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增报价</el-button>
         </div>
 
-        <el-table :data="PageData.content" border stripe style="width: 100%" v-loading="loading">
-            <el-table-column label="ID" prop="id" width="60"></el-table-column>
-            <el-table-column label="产品名称" prop="equipment.name"></el-table-column>
-            <el-table-column label="产品类型" prop="equipment.type"></el-table-column>
-            <el-table-column label="报价人" prop="client.name"></el-table-column>
-            <el-table-column label="报价金额" prop="price"></el-table-column>
-            <el-table-column label="日期" prop="time">
-                <template slot-scope="scope">
-                    {{ scope.row.time ? scope.row.time.substring(0,10) : '' }}
-                </template>
+        <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+            <el-table-column prop="equipment.name" label="设备名称"></el-table-column>
+            <el-table-column prop="client.name" label="客户名称"></el-table-column>
+            <el-table-column prop="totalPrice" label="总报价" width="120">
+                <template slot-scope="scope">¥ {{scope.row.totalPrice}}</template>
             </el-table-column>
-            <el-table-column label="备注" prop="remark"></el-table-column>
-            <el-table-column label="操作" width="150" align="center">
+            <el-table-column prop="givePriceTime" label="报价时间" width="120"></el-table-column>
+            <el-table-column prop="remark" label="备注"></el-table-column>
+
+            <el-table-column label="操作" width="180" align="center">
                 <template slot-scope="scope">
-                    <el-button size="mini" type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+                    <el-button v-if="myPerm.canUpdate" size="mini" type="primary" icon="el-icon-edit" @click="handleEdit(scope.row)">编辑</el-button>
+                    <el-button v-if="myPerm.canDelete" size="mini" type="danger" icon="el-icon-delete" @click="handleDelete(scope.row.id)">删除</el-button>
+                    <span v-if="!myPerm.canUpdate && !myPerm.canDelete" style="color: #999; font-size: 12px;">无操作权限</span>
                 </template>
             </el-table-column>
         </el-table>
 
-        <el-pagination
-                @current-change="changeNowPage"
-                :current-page="pi"
-                :page-size="parseInt(ps)"
-                layout="total, prev, pager, next, jumper"
-                :total="PageData.totalElements"
-                style="margin-top: 15px; text-align: center;">
-        </el-pagination>
+        <el-pagination @current-change="handlePageChange" :current-page="pi" :page-size="ps" layout="total, prev, pager, next, jumper" :total="total" style="margin-top: 15px; text-align: center;"></el-pagination>
     </el-card>
 
-    <el-dialog title="新增报价" :visible.sync="addVisible" width="40%">
-        <el-form :model="givePriceForm" label-width="100px">
-            <el-form-item label="选择产品">
-                <el-select v-model="givePriceForm.equipmentIndex" placeholder="请选择产品" style="width: 100%;">
-                    <el-option v-for="(item, index) in equipmentData" :key="index" :label="item.name + ' (' + item.model + ')'" :value="index">
-                    </el-option>
+    <el-dialog :title="formTitle" :visible.sync="dialogVisible" width="50%">
+        <el-form :model="form" label-width="80px">
+            <el-form-item label="设备名称">
+                <el-select v-model="selectedEquipId" filterable placeholder="请选择设备" style="width: 100%;">
+                    <el-option v-for="item in equipList" :key="item.id" :label="item.name" :value="item.id"></el-option>
                 </el-select>
             </el-form-item>
-            <el-form-item label="选择客户">
-                <el-select v-model="givePriceForm.clientIndex" placeholder="请选择客户" style="width: 100%;">
-                    <el-option v-for="(item, index) in clientData" :key="index" :label="item.name" :value="index">
-                    </el-option>
+            <el-form-item label="客户名称">
+                <el-select v-model="selectedClientId" filterable placeholder="请选择客户" style="width: 100%;">
+                    <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="item.clientId"></el-option>
                 </el-select>
             </el-form-item>
-            <el-form-item label="报价金额">
-                <el-input v-model="givePriceForm.price" type="number"></el-input>
+            <el-form-item label="总报价">
+                <el-input v-model="form.totalPrice" type="number"></el-input>
             </el-form-item>
-            <el-form-item label="日期">
-                <el-date-picker v-model="givePriceForm.time" type="date" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            <el-form-item label="报价时间">
+                <el-date-picker v-model="form.givePriceTime" type="date" value-format="yyyy-MM-dd" placeholder="选择日期" style="width: 100%;"></el-date-picker>
             </el-form-item>
             <el-form-item label="备注">
-                <el-input type="textarea" v-model="givePriceForm.remark"></el-input>
+                <el-input type="textarea" v-model="form.remark"></el-input>
             </el-form-item>
         </el-form>
-        <span slot="footer" class="dialog-footer">
-            <el-button @click="addVisible = false">取 消</el-button>
-            <el-button type="primary" @click="save">确 定</el-button>
+        <span slot="footer">
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="save">保存</el-button>
+        </span>
+    </el-dialog>
+
+    <el-button v-if="isAdmin" type="primary" icon="el-icon-s-tools" circle class="perm-btn" @click="openPermDialog" title="管理员工权限"></el-button>
+
+    <el-dialog title="员工权限配置 - 销售报价模块" :visible.sync="permDialogVisible" width="400px" class="perm-dialog">
+        <el-alert title="请选择需要管理的员工" type="info" :closable="false" style="margin-bottom: 15px;"></el-alert>
+
+        <el-form label-width="80px">
+            <el-form-item label="选择员工">
+                <el-select v-model="targetStaffId" placeholder="请选择普通员工" @change="loadTargetPerm" filterable style="width: 100%;">
+                    <el-option v-for="s in staffList" :key="s.id" :label="s.name" :value="s.id"></el-option>
+                </el-select>
+            </el-form-item>
+
+            <div v-if="targetStaffId">
+                <el-divider content-position="left">权限开关</el-divider>
+                <div style="margin-left: 20px;">
+                    <el-checkbox v-model="targetPerm.canQuery">允许查询 (查看列表)</el-checkbox>
+                    <el-checkbox v-model="targetPerm.canAdd">允许新增</el-checkbox>
+                    <el-checkbox v-model="targetPerm.canUpdate">允许修改</el-checkbox>
+                    <el-checkbox v-model="targetPerm.canDelete">允许删除</el-checkbox>
+                </div>
+            </div>
+        </el-form>
+
+        <span slot="footer">
+            <el-button @click="permDialogVisible = false">关闭</el-button>
+            <el-button type="primary" @click="savePerm" :disabled="!targetStaffId">保存设置</el-button>
         </span>
     </el-dialog>
 </div>
@@ -87,112 +117,143 @@
         data() {
             return {
                 loading: false,
-                PageData: { content: [], totalElements: 0 },
-                pi: 1, ps: 8,
-                equipmentName: '',
-                clientName: '',
-                addVisible: false,
-
-                // 列表数据源
-                equipmentData: [],
-                clientData: [],
-
-                // 表单对象
-                givePriceForm: {
-                    id: 0,
-                    equipmentIndex: null, // 存选中的下标
-                    clientIndex: null,    // 存选中的下标
-                    price: '',
-                    time: new Date(),
-                    remark: ''
-                }
+                tableData: [], total: 0, pi: 1, ps: 8,
+                searchEquipment: '', searchClient: '',
+                dialogVisible: false, formTitle: '', form: {},
+                equipList: [], clientList: [], selectedEquipId: null, selectedClientId: null,
+                myPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false },
+                isAdmin: false,
+                permDialogVisible: false, staffList: [], targetStaffId: null,
+                targetPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false }
             }
         },
         mounted() {
-            this.find();
-            // 【关键】页面加载时，获取下拉框所需的选项数据
-            this.loadOptions();
+            // 【核心修改】并行执行：一个检查权限(用于加载数据)，一个检查身份(用于显示齿轮)
+            // 这样即使数据权限接口报错，只要身份检查通过，齿轮依然能显示，方便管理员修复问题。
+            this.checkLoginStatus();
+            this.checkAdminRole();
         },
         methods: {
-            // 加载产品和客户列表
-            loadOptions() {
-                // 1. 获取所有产品
-                axios.get("/equipment/getAll").then(res => {
-                    this.equipmentData = res.data;
-                });
-                // 2. 获取所有客户 (注意：ClientController使用的是 post /getAll)
-                axios.post("/client/getAll").then(res => {
-                    this.clientData = res.data;
+            checkLoginStatus() {
+                axios.get('/permission/my', { params: { module: 'price' } }).then(res => {
+                    if (res.data) {
+                        this.myPerm = res.data;
+                        if (this.myPerm.canQuery) this.loadData();
+                    } else {
+                        // 返回空说明没登录
+                        this.$message.warning('请先登录');
+                    }
+                }).catch(err => console.error("权限加载失败，可能是数据库表未创建", err));
+            },
+
+            checkAdminRole() {
+                // 独立检查管理员身份
+                axios.get('/staff/getAll').then(res => {
+                    this.staffList = res.data;
+                    // 如果能拉取到全员列表，说明是管理员
+                    this.isAdmin = true;
+                    this.loadOptions();
+                }).catch(err => {
+                    this.isAdmin = false;
                 });
             },
 
-            find() {
+            loadOptions() {
+                axios.get('/equipment/getAll').then(res => this.equipList = res.data);
+                axios.post('/client/getAll').then(res => this.clientList = res.data);
+            },
+
+            loadData() {
                 this.loading = true;
                 let params = new URLSearchParams();
                 params.append('pi', this.pi);
                 params.append('ps', this.ps);
-                params.append('equipmentName', this.equipmentName);
-                params.append('clientName', this.clientName);
+                params.append('equipmentName', this.searchEquipment);
+                params.append('clientName', this.searchClient);
 
-                axios.post("/findPageGivePriceByKey", params).then(res => {
-                    this.PageData = res.data;
+                axios.post('/findPageGivePriceByKey', params).then(res => {
+                    // 【安全修复】防止res.data为空导致报错
+                    if(res.data && res.data.content) {
+                        this.tableData = res.data.content;
+                        this.total = res.data.totalElements;
+                    } else {
+                        this.tableData = [];
+                        this.total = 0;
+                    }
+                    this.loading = false;
+                }).catch(err => {
                     this.loading = false;
                 });
             },
-            changeNowPage(p) {
-                this.pi = p;
-                this.find();
-            },
+
             handleAdd() {
-                this.givePriceForm = { id: 0, equipmentIndex: null, clientIndex: null, price: '', time: new Date(), remark: '' };
-                this.addVisible = true;
-                // 打开窗口时确保数据是最新的
-                this.loadOptions();
+                this.formTitle = "新增报价";
+                this.form = { id: 0, totalPrice: '', givePriceTime: '', remark: '' };
+                this.selectedEquipId = null;
+                this.selectedClientId = null;
+                this.dialogVisible = true;
+            },
+            handleEdit(row) {
+                this.formTitle = "编辑报价";
+                this.form = JSON.parse(JSON.stringify(row));
+                this.selectedEquipId = row.equipment ? row.equipment.id : null;
+                this.selectedClientId = row.client ? row.client.clientId : null;
+                this.dialogVisible = true;
+            },
+            save() {
+                if(!this.selectedEquipId || !this.selectedClientId) return this.$message.warning("请选择设备和客户");
+                this.form.equipment = { id: this.selectedEquipId };
+                this.form.client = this.clientList.find(c => c.clientId === this.selectedClientId);
+
+                axios.post('/saveGivePrice', this.form).then(res => {
+                    if (res.data.includes("成功")) {
+                        this.$message.success(res.data);
+                        this.dialogVisible = false;
+                        this.loadData();
+                    } else {
+                        this.$message.error(res.data);
+                    }
+                });
             },
             handleDelete(id) {
-                this.$confirm('确认删除?', '提示', { type: 'warning' }).then(() => {
+                this.$confirm('确定删除此报价?', '提示').then(() => {
                     let params = new URLSearchParams();
                     params.append('id', id);
-                    axios.post("/deleteGivePrice", params).then(response => {
-                        if (response.data == 'ok') {
+                    axios.post('/deleteGivePrice', params).then(res => {
+                        if(res.data === 'ok'){
                             this.$message.success("删除成功");
-                            this.find();
+                            this.loadData();
                         } else {
-                            this.$message.warning("删除失败：" + response.data);
+                            this.$message.error(res.data);
                         }
                     });
                 });
             },
-            save() {
-                // 校验
-                if (this.givePriceForm.equipmentIndex === null) return this.$message.warning("请选择产品");
-                if (this.givePriceForm.clientIndex === null) return this.$message.warning("请选择客户");
+            handlePageChange(val) { this.pi = val; this.loadData(); },
 
-                // 构造保存对象
-                let saveForm = {
-                    id: this.givePriceForm.id,
-                    price: this.givePriceForm.price,
-                    time: this.givePriceForm.time,
-                    remark: this.givePriceForm.remark,
-                    // 通过下标从数组中取出完整的对象
-                    client: this.clientData[this.givePriceForm.clientIndex],
-                    equipment: this.equipmentData[this.givePriceForm.equipmentIndex]
-                };
-
-                axios.post("/saveGivePrice", saveForm, {
-                    headers: { 'Content-Type': 'application/json' }
-                }).then(response => {
-                    if (response.data == "新增成功" || response.data == "修改成功") {
-                        this.$message.success(response.data);
-                        this.addVisible = false;
-                        this.find();
-                    } else {
-                        this.$message.warning("保存失败：" + response.data);
-                    }
+            openPermDialog() {
+                this.targetStaffId = null;
+                this.targetPerm = { canQuery: false, canAdd: false, canUpdate: false, canDelete: false };
+                this.permDialogVisible = true;
+            },
+            loadTargetPerm() {
+                if(!this.targetStaffId) return;
+                axios.get('/permission/get', {
+                    params: { staffId: this.targetStaffId, module: 'price' }
+                }).then(res => {
+                    this.targetPerm = res.data;
+                });
+            },
+            savePerm() {
+                this.targetPerm.staffId = this.targetStaffId;
+                this.targetPerm.moduleName = 'price';
+                axios.post('/permission/save', this.targetPerm).then(res => {
+                    this.$message.success(res.data);
+                    this.permDialogVisible = false;
                 });
             }
         }
-    });
+    })
 </script>
 </body>
 </html>

@@ -7,220 +7,259 @@
     <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
     <script src="https://unpkg.com/element-ui/lib/index.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+        .perm-btn {
+            position: fixed;
+            bottom: 40px;
+            right: 40px;
+            z-index: 999;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        .perm-dialog .el-checkbox { margin: 10px 0; display: block; }
+    </style>
 </head>
 <body>
 <div id="app">
-    <el-table :data="PageData.content" stripe style="width: 100%">
-        <el-table-column label="ID" prop="id" width="80"></el-table-column>
-        <el-table-column label="投标项目" prop="bidName"></el-table-column>
-        <el-table-column label="对应的机会" prop="projectChance.name"></el-table-column>
-        <el-table-column label="投标人" prop="client.name"></el-table-column>
-        <el-table-column label="状态" prop="state">
-            <template slot-scope="scope">
-                <el-tag :type="scope.row.state === '已中' ? 'success' : (scope.row.state === '未中' ? 'danger' : 'info')">
-                    {{ scope.row.state }}
-                </el-tag>
-            </template>
-        </el-table-column>
-        <el-table-column align="right" width="250">
-            <template slot="header" slot-scope="scope">
-                <el-button @click="addMessage()" type="success" size="small">新增</el-button>
-                <el-button @click="findMessage()" type="primary" size="small">搜索</el-button>
-            </template>
-            <template slot-scope="scope">
-                <el-button @click="Edit(scope.row)" type="primary" size="mini">编辑</el-button>
-                <el-button @click="Delete(scope.row)" type="danger" size="mini">删除</el-button>
-            </template>
-        </el-table-column>
-    </el-table>
+    <el-card shadow="never">
+        <div style="margin-bottom: 15px;">
+            <span style="font-weight: bold; font-size: 16px; margin-right: 20px;">投标管理</span>
 
-    <el-pagination
-            layout="prev, pager, next"
-            :total="PageData.totalElements || 0"
-            @current-change="changeNowPage"
-            :current-page="pi"
-            :page-size="ps"
-            style="text-align: center; margin-top: 20px;">
-    </el-pagination>
+            <el-input v-model="searchBidName" placeholder="标书名称" style="width: 150px;" size="small" clearable></el-input>
+            <el-input v-model="searchClient" placeholder="客户名称" style="width: 150px;" size="small" clearable></el-input>
+            <el-select v-model="searchState" placeholder="状态" size="small" style="width: 120px;" clearable>
+                <el-option value="未总结" label="未总结"></el-option>
+                <el-option value="已中标" label="已中标"></el-option>
+                <el-option value="未中标" label="未中标"></el-option>
+            </el-select>
 
-    <el-dialog title="查询" :visible.sync="findVisible" width="30%">
-        <el-form label-width="80px">
-            <el-form-item label="投标项目">
-                <el-input v-model="bidNameKey"></el-input>
+            <el-button type="primary" size="small" icon="el-icon-search" @click="loadData" :disabled="!myPerm.canQuery">查询</el-button>
+            <el-button v-if="myPerm.canAdd" type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增投标</el-button>
+        </div>
+
+        <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+            <el-table-column prop="bidName" label="标书名称"></el-table-column>
+            <el-table-column prop="client.name" label="客户名称"></el-table-column>
+            <el-table-column prop="projectChance.name" label="关联项目"></el-table-column>
+            <el-table-column prop="bidTime" label="投标时间" width="120"></el-table-column>
+            <el-table-column prop="state" label="状态" width="100">
+                <template slot-scope="scope">
+                    <el-tag :type="scope.row.state==='已中标'?'success':(scope.row.state==='未中标'?'info':'warning')">{{scope.row.state}}</el-tag>
+                </template>
+            </el-table-column>
+
+            <el-table-column label="操作" width="180" align="center">
+                <template slot-scope="scope">
+                    <el-button v-if="myPerm.canUpdate" size="mini" type="primary" icon="el-icon-edit" @click="handleEdit(scope.row)">编辑</el-button>
+                    <el-button v-if="myPerm.canDelete" size="mini" type="danger" icon="el-icon-delete" @click="handleDelete(scope.row.id)">删除</el-button>
+                    <span v-if="!myPerm.canUpdate && !myPerm.canDelete" style="color: #999; font-size: 12px;">无操作权限</span>
+                </template>
+            </el-table-column>
+        </el-table>
+
+        <el-pagination @current-change="handlePageChange" :current-page="pi" :page-size="ps" layout="total, prev, pager, next, jumper" :total="total" style="margin-top: 15px; text-align: center;"></el-pagination>
+    </el-card>
+
+    <el-dialog :title="formTitle" :visible.sync="dialogVisible" width="50%">
+        <el-form :model="form" label-width="80px">
+            <el-form-item label="标书名称">
+                <el-input v-model="form.bidName"></el-input>
             </el-form-item>
-            <el-form-item label="投标人">
-                <el-input v-model="clientNameKey"></el-input>
-            </el-form-item>
-            <el-form-item label="状态">
-                <el-select v-model="stateKey" placeholder="请选择状态" style="width: 100%">
-                    <el-option v-for="item in type" :key="item.value" :label="item.label" :value="item.value"></el-option>
+            <el-form-item label="客户名称">
+                <el-select v-model="selectedClientId" filterable placeholder="请选择客户" style="width: 100%;">
+                    <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="item.clientId"></el-option>
                 </el-select>
             </el-form-item>
+            <el-form-item label="项目机会">
+                <el-select v-model="selectedChanceId" filterable placeholder="关联项目" style="width: 100%;">
+                    <el-option v-for="item in chanceList" :key="item.id" :label="item.name" :value="item.id"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="投标时间">
+                <el-date-picker v-model="form.bidTime" type="date" value-format="yyyy-MM-dd" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="讲标人">
+                <el-input v-model="form.lecturer"></el-input>
+            </el-form-item>
+            <el-form-item label="状态">
+                <el-radio-group v-model="form.state">
+                    <el-radio label="未总结"></el-radio>
+                    <el-radio label="已中标"></el-radio>
+                    <el-radio label="未中标"></el-radio>
+                </el-radio-group>
+            </el-form-item>
         </el-form>
-        <span slot="footer" class="dialog-footer">
-            <el-button @click="makeFindKeyToNull" type="info">清 空</el-button>
-            <el-button @click="findVisible = false">取 消</el-button>
-            <el-button @click="find" type="success">确 定</el-button>
+        <span slot="footer">
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="save">保存</el-button>
         </span>
     </el-dialog>
 
-    <el-dialog :visible.sync="addVisible" :title="bidForm.id ? '编辑投标' : '新增投标'" width="50%">
-        <el-form :model="bidForm" label-width="100px">
-            <el-form-item label="投标项目名称">
-                <el-input v-model="bidForm.bidName"></el-input>
-            </el-form-item>
-            <el-form-item label="对应的机会">
-                <el-select v-model="bidForm.projectChanceIndex" placeholder="请选择机会" style="width: 100%">
-                    <el-option v-for="(item,index) in projectChanceData" :key="index" :label="item.name" :value="index"></el-option>
+    <el-button v-if="isAdmin" type="primary" icon="el-icon-s-tools" circle class="perm-btn" @click="openPermDialog" title="管理员工权限"></el-button>
+
+    <el-dialog title="员工权限配置 - 投标管理模块" :visible.sync="permDialogVisible" width="400px" class="perm-dialog">
+        <el-alert title="请选择需要管理的员工" type="info" :closable="false" style="margin-bottom: 15px;"></el-alert>
+
+        <el-form label-width="80px">
+            <el-form-item label="选择员工">
+                <el-select v-model="targetStaffId" placeholder="请选择普通员工" @change="loadTargetPerm" filterable style="width: 100%;">
+                    <el-option v-for="s in staffList" :key="s.id" :label="s.name" :value="s.id"></el-option>
                 </el-select>
             </el-form-item>
-            <el-form-item label="客户名称">
-                <el-select v-model="bidForm.clientIndex" placeholder="请选择客户" style="width: 100%">
-                    <el-option v-for="(item,index) in clientData" :key="index" :label="item.name" :value="index"></el-option>
-                </el-select>
-            </el-form-item>
-            <el-form-item label="状态">
-                <el-select v-model="bidForm.state" placeholder="请选择状态" style="width: 100%">
-                    <el-option v-for="item in type" :key="item.value" :label="item.label" :value="item.value"></el-option>
-                </el-select>
-            </el-form-item>
-            <el-form-item label="总结">
-                <el-input v-model="bidForm.summary" type="textarea" placeholder="请输入总结"></el-input>
-            </el-form-item>
+
+            <div v-if="targetStaffId">
+                <el-divider content-position="left">权限开关</el-divider>
+                <div style="margin-left: 20px;">
+                    <el-checkbox v-model="targetPerm.canQuery">允许查询 (查看列表)</el-checkbox>
+                    <el-checkbox v-model="targetPerm.canAdd">允许新增</el-checkbox>
+                    <el-checkbox v-model="targetPerm.canUpdate">允许修改</el-checkbox>
+                    <el-checkbox v-model="targetPerm.canDelete">允许删除</el-checkbox>
+                </div>
+            </div>
         </el-form>
-        <span slot="footer" class="dialog-footer">
-            <el-button @click="addVisible = false">取消</el-button>
-            <el-button type="primary" @click="save">保存</el-button>
+
+        <span slot="footer">
+            <el-button @click="permDialogVisible = false">关闭</el-button>
+            <el-button type="primary" @click="savePerm" :disabled="!targetStaffId">保存设置</el-button>
         </span>
     </el-dialog>
 </div>
 
 <script>
-    const vm = new Vue({
+    new Vue({
         el: '#app',
         data() {
             return {
-                PageData: {},
-                pi: 1,
-                ps: 8,
-                projectChanceData: [],
-                clientData: [],
-                type: [
-                    { value: '已中', label: '已中' },
-                    { value: '未中', label: '未中' },
-                    { value: '流标', label: '流标' },
-                    { value: '废标', label: '废标' },
-                    { value: '未总结', label: '未总结' }
-                ],
-                // 搜索 Key
-                bidNameKey: "",
-                clientNameKey: "",
-                stateKey: "",
-
-                // 表单数据
-                bidForm: {
-                    id: 0,
-                    bidName: "",
-                    projectChanceIndex: "",
-                    clientIndex: "",
-                    state: "未总结",
-                    summary: "",
-                },
-                findVisible: false,
-                addVisible: false,
-            };
+                loading: false,
+                tableData: [], total: 0, pi: 1, ps: 8,
+                searchBidName: '', searchClient: '', searchState: '',
+                dialogVisible: false, formTitle: '', form: {},
+                clientList: [], chanceList: [], selectedClientId: null, selectedChanceId: null,
+                myPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false },
+                isAdmin: false,
+                permDialogVisible: false, staffList: [], targetStaffId: null,
+                targetPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false }
+            }
         },
         mounted() {
-            this.find();
-            this.loadOptions();
+            // 【核心修改】并行检查权限和身份
+            this.checkLoginStatus();
+            this.checkAdminRole();
         },
         methods: {
-            loadOptions() {
-                axios.post("/client/getAll").then(res => this.clientData = res.data);
-                axios.get("/ProjectChanceGetAll").then(res => this.projectChanceData = res.data);
+            checkLoginStatus() {
+                axios.get('/permission/my', { params: { module: 'bid' } }).then(res => {
+                    if (res.data) {
+                        this.myPerm = res.data;
+                        if (this.myPerm.canQuery) this.loadData();
+                    }
+                }).catch(err => console.error("权限加载失败", err));
             },
-            find() {
+
+            checkAdminRole() {
+                axios.get('/staff/getAll').then(res => {
+                    this.staffList = res.data;
+                    this.isAdmin = true;
+                    this.loadOptions();
+                }).catch(err => {
+                    this.isAdmin = false;
+                });
+            },
+
+            loadOptions() {
+                axios.post('/client/getAll').then(res => this.clientList = res.data);
+                axios.post('/projectChance/getAll').then(res => this.chanceList = res.data);
+            },
+
+            loadData() {
+                this.loading = true;
                 let params = new URLSearchParams();
                 params.append('pi', this.pi);
                 params.append('ps', this.ps);
-                params.append('bidNameKey', this.bidNameKey);
-                params.append('clientNameKey', this.clientNameKey);
-                params.append('stateKey', this.stateKey);
+                params.append('bidNameKey', this.searchBidName);
+                params.append('clientNameKey', this.searchClient);
+                params.append('stateKey', this.searchState);
 
-                axios.post("/findPageBidByKey", params)
-                    .then(response => {
-                        this.PageData = response.data;
-                        this.findVisible = false;
-                    });
+                axios.post('/findPageBidByKey', params).then(res => {
+                    if(res.data && res.data.content) {
+                        this.tableData = res.data.content;
+                        this.total = res.data.totalElements;
+                    } else {
+                        this.tableData = [];
+                        this.total = 0;
+                    }
+                    this.loading = false;
+                }).catch(err => { this.loading = false; });
             },
-            changeNowPage(newpage) {
-                this.pi = newpage;
-                this.find();
+
+            handleAdd() {
+                this.formTitle = "新增投标";
+                this.form = { id: 0, bidName: '', bidTime: '', lecturer: '', state: '未总结' };
+                this.selectedClientId = null;
+                this.selectedChanceId = null;
+                this.dialogVisible = true;
             },
-            makeFindKeyToNull() {
-                this.bidNameKey = "";
-                this.clientNameKey = "";
-                this.stateKey = "";
+            handleEdit(row) {
+                this.formTitle = "编辑投标";
+                this.form = JSON.parse(JSON.stringify(row));
+                this.selectedClientId = row.client ? row.client.clientId : null;
+                this.selectedChanceId = row.projectChance ? row.projectChance.id : null;
+                this.dialogVisible = true;
             },
-            addMessage() {
-                this.bidForm = { id: 0, bidName: "", projectChanceIndex: "", clientIndex: "", state: "未总结", summary: "" };
-                this.addVisible = true;
+            save() {
+                if(!this.selectedClientId || !this.selectedChanceId) return this.$message.warning("请选择客户和关联项目");
+                this.form.client = this.clientList.find(c => c.clientId === this.selectedClientId);
+                this.form.projectChance = this.chanceList.find(c => c.id === this.selectedChanceId);
+
+                axios.post('/saveBid', this.form).then(res => {
+                    if (res.data.includes("成功")) {
+                        this.$message.success(res.data);
+                        this.dialogVisible = false;
+                        this.loadData();
+                    } else {
+                        this.$message.error(res.data);
+                    }
+                });
             },
-            findMessage() {
-                this.findVisible = true;
-            },
-            Edit(row) {
-                this.bidForm.id = row.id;
-                this.bidForm.bidName = row.bidName;
-                this.bidForm.state = row.state;
-                this.bidForm.summary = row.summary;
-                // 注意：这里需要回显 projectChanceIndex 和 clientIndex
-                // 暂时不处理复杂的 Index 反查，建议用户重新选择，或者你需要遍历数组找到 ID 对应的 index
-                this.addVisible = true;
-            },
-            Delete(row) {
-                this.$confirm('确认删除?', '提示').then(() => {
+            handleDelete(id) {
+                this.$confirm('确定删除此记录?', '提示').then(() => {
                     let params = new URLSearchParams();
-                    params.append('id', row.id);
-                    axios.post("/deleteBid", params).then(response => {
-                        if (response.data == 'ok') {
+                    params.append('id', id);
+                    axios.post('/deleteBid', params).then(res => {
+                        if(res.data === 'ok'){
                             this.$message.success("删除成功");
-                            this.find();
+                            this.loadData();
                         } else {
-                            this.$message.warning("删除失败：" + response.data);
+                            this.$message.error(res.data);
                         }
                     });
                 });
             },
-            save() {
-                let saveForm = {
-                    id: this.bidForm.id,
-                    bidName: this.bidForm.bidName,
-                    state: this.bidForm.state,
-                    summary: this.bidForm.summary,
-                    projectChance: this.projectChanceData[this.bidForm.projectChanceIndex],
-                    client: this.clientData[this.bidForm.clientIndex]
-                };
+            handlePageChange(val) { this.pi = val; this.loadData(); },
 
-                if (!saveForm.projectChance || !saveForm.client) {
-                    this.$message.warning("请选择机会和客户");
-                    return;
-                }
-
-                axios.post("/saveBid", saveForm, {
-                    headers: { 'Content-Type': 'application/json' }
-                }).then(response => {
-                    if (response.data == "新增成功" || response.data == "修改成功") {
-                        this.$message.success(response.data);
-                        this.addVisible = false;
-                        this.find();
-                    } else {
-                        this.$message.warning("保存失败：" + response.data);
-                    }
+            openPermDialog() {
+                this.targetStaffId = null;
+                this.targetPerm = { canQuery: false, canAdd: false, canUpdate: false, canDelete: false };
+                this.permDialogVisible = true;
+            },
+            loadTargetPerm() {
+                if(!this.targetStaffId) return;
+                axios.get('/permission/get', {
+                    params: { staffId: this.targetStaffId, module: 'bid' }
+                }).then(res => {
+                    this.targetPerm = res.data;
+                });
+            },
+            savePerm() {
+                this.targetPerm.staffId = this.targetStaffId;
+                this.targetPerm.moduleName = 'bid';
+                axios.post('/permission/save', this.targetPerm).then(res => {
+                    this.$message.success(res.data);
+                    this.permDialogVisible = false;
                 });
             }
         }
-    });
+    })
 </script>
 </body>
 </html>
