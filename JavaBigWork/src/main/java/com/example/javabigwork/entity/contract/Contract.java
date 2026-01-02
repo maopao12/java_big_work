@@ -1,6 +1,7 @@
 package com.example.javabigwork.entity.contract;
 
 import com.example.javabigwork.entity.client.Client;
+import com.example.javabigwork.entity.keyContact.KeyContact; // 【1. 引入 KeyContact】
 import com.example.javabigwork.entity.salesArea.SalesArea;
 import com.example.javabigwork.entity.staff.Staff;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -27,6 +28,11 @@ public class Contract { // 合同
     @JoinColumn(name = "client_id")
     @JsonIgnoreProperties({"contracts", "projectChances", "afterSales", "clientVisitInfos", "keyContacts"})
     private Client client;
+
+    // 【2. 新增字段：关联关键人物（签订人）】
+    @ManyToOne
+    @JoinColumn(name = "key_contact_id")
+    private KeyContact keyContact;
 
     // 负责人
     @ManyToOne

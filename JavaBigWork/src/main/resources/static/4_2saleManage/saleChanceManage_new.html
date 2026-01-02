@@ -142,146 +142,139 @@
         data() {
             return {
                 loading: false,
-                activeTab: 'all',
-                tableData: [], pendingData: [],
-                total: 0, pi: 1, ps: 8, searchKey: '',
-
-                // 新增/编辑弹窗数据
+                tableData: [], total: 0, pi: 1, ps: 8,
+                searchEquipment: '', searchClient: '',
                 dialogVisible: false, formTitle: '', form: {},
-                clientList: [], areaList: [], staffList: [],
-                selectedClientIndex: null, selectedAreaId: null, selectedStaffId: null,
+                equipList: [], clientList: [], selectedEquipId: null, selectedClientId: null,
+                myPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false },
 
-                // 分配弹窗数据
-                assignVisible: false,
-                assignProjectName: '',
-                assignProjectId: null,
-                signupList: [],
-                directAssignId: null
+                // 【修改1】直接从 SessionStorage 判断身份
+                isAdmin: sessionStorage.getItem('currentRole') === 'admin',
+
+                permDialogVisible: false, staffList: [], targetStaffId: null,
+                targetPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false }
             }
         },
         mounted() {
-            this.loadData();
+            this.checkLoginStatus();
             this.loadOptions();
+            // 如果是管理员，额外加载员工列表
+            if (this.isAdmin) {
+                this.loadStaffList();
+            }
         },
         methods: {
-            handleTabClick(tab) {
-                if(tab.name === 'all') this.loadData();
-                else this.loadPending();
+            checkLoginStatus() {
+                axios.get('/permission/my', { params: { module: 'price' } }).then(res => {
+                    if (res.data) {
+                        this.myPerm = res.data;
+                        if (this.myPerm.canQuery) this.loadData();
+                    } else {
+                        this.$message.warning('请先登录');
+                    }
+                }).catch(err => console.error("权限加载失败", err));
             },
+
+            loadStaffList() {
+                axios.get('/staff/getAll').then(res => {
+                    // 【修改2】过滤掉管理员自己
+                    this.staffList = res.data.filter(item => item.post !== '管理员');
+                });
+            },
+
+            loadOptions() {
+                axios.get('/equipment/getAll').then(res => this.equipList = res.data);
+                axios.post('/client/getAll').then(res => this.clientList = res.data);
+            },
+
             loadData() {
                 this.loading = true;
                 let params = new URLSearchParams();
-                params.append('pi', this.pi); params.append('ps', this.ps);
-                params.append('nameKey', this.searchKey);
-                params.append('type', 'all'); // 查所有
-                axios.post('/findPageProjectChanceByKey', params).then(res => {
-                    this.tableData = res.data.content;
-                    this.total = res.data.totalElements;
+                params.append('pi', this.pi);
+                params.append('ps', this.ps);
+                params.append('equipmentName', this.searchEquipment);
+                params.append('clientName', this.searchClient);
+
+                axios.post('/findPageGivePriceByKey', params).then(res => {
+                    if(res.data && res.data.content) {
+                        this.tableData = res.data.content;
+                        this.total = res.data.totalElements;
+                    } else {
+                        this.tableData = [];
+                        this.total = 0;
+                    }
+                    this.loading = false;
+                }).catch(err => {
                     this.loading = false;
                 });
             },
-            loadPending() {
-                this.loading = true;
-                let params = new URLSearchParams();
-                params.append('pi', 1); params.append('ps', 100);
-                params.append('type', 'pending'); // 查待分配
-                axios.post('/findPageProjectChanceByKey', params).then(res => {
-                    this.pendingData = res.data.content;
-                    this.loading = false;
-                });
-            },
-            loadOptions() {
-                axios.post('/client/getAll').then(res => this.clientList = res.data);
-                axios.get('/salesArea/getAll').then(res => this.areaList = res.data);
-                axios.get('/staff/getAll').then(res => this.staffList = res.data);
-            },
-            getStateColor(state) {
-                if(state === '待分配') return 'danger';
-                if(state === '已分配/跟踪') return 'primary';
-                if(state === '已完成') return 'success';
-                return 'info';
-            },
+
             handleAdd() {
-                this.formTitle = '新增销售机会';
-                this.form = { id: 0, name: '', projectName: '', remark: '' };
-                this.selectedClientIndex = null;
-                this.selectedAreaId = null;
-                this.selectedStaffId = null; // 默认不选，即暂定
+                this.formTitle = "新增报价";
+                this.form = { id: 0, totalPrice: '', givePriceTime: '', remark: '' };
+                this.selectedEquipId = null;
+                this.selectedClientId = null;
                 this.dialogVisible = true;
             },
             handleEdit(row) {
-                this.formTitle = '编辑销售机会';
+                this.formTitle = "编辑报价";
                 this.form = JSON.parse(JSON.stringify(row));
-
-                // 回显
-                if(row.client) this.selectedClientIndex = this.clientList.findIndex(c => c.clientId === row.client.clientId);
-                if(row.area) this.selectedAreaId = row.area.id;
-
-                // 如果没有principal，就是暂定，selectedStaffId置空
-                if(row.principal) this.selectedStaffId = row.principal.id;
-                else this.selectedStaffId = null;
-
+                this.selectedEquipId = row.equipment ? row.equipment.id : null;
+                this.selectedClientId = row.client ? row.client.clientId : null;
                 this.dialogVisible = true;
             },
             save() {
-                if(this.selectedClientIndex === null) return this.$message.warning("请选择客户");
-                if(!this.selectedAreaId) return this.$message.warning("请选择片区");
+                if(!this.selectedEquipId || !this.selectedClientId) return this.$message.warning("请选择设备和客户");
+                this.form.equipment = { id: this.selectedEquipId };
+                this.form.client = this.clientList.find(c => c.clientId === this.selectedClientId);
 
-                this.form.client = this.clientList[this.selectedClientIndex];
-                this.form.area = this.areaList.find(a => a.id === this.selectedAreaId);
-
-                if(this.selectedStaffId) {
-                    this.form.principal = this.staffList.find(s => s.id === this.selectedStaffId);
-                } else {
-                    this.form.principal = null; // 用户清空了选择，即设为暂定
-                }
-
-                axios.post('/saveProjectChance', this.form).then(res => {
-                    this.$message.success(res.data);
-                    this.dialogVisible = false;
-                    this.loadData();
-                    // 如果当前在待分配tab，也刷新一下
-                    if(this.activeTab === 'pending') this.loadPending();
-                });
-            },
-            handleDelete(id) {
-                this.$confirm('删除该机会?', '提示').then(() => {
-                    let params = new URLSearchParams(); params.append('id', id);
-                    axios.post('/deleteProjectChance', params).then(res => {
-                        this.$message.success("删除成功");
+                axios.post('/saveGivePrice', this.form).then(res => {
+                    if (res.data.includes("成功")) {
+                        this.$message.success(res.data);
+                        this.dialogVisible = false;
                         this.loadData();
-                    });
-                });
-            },
-
-            // --- 分配逻辑 ---
-            openAssignDialog(row) {
-                this.assignProjectId = row.id;
-                this.assignProjectName = row.name;
-                this.directAssignId = null; // 重置直接指定人
-                this.assignVisible = true;
-
-                // 加载该项目的报名列表
-                axios.get('/getProjectSignups?projectId=' + row.id).then(res => {
-                    this.signupList = res.data;
-                });
-            },
-            confirmAssign(staffId) {
-                let params = new URLSearchParams();
-                params.append('projectId', this.assignProjectId);
-                params.append('staffId', staffId);
-
-                axios.post('/assignProject', params).then(res => {
-                    if(res.data === 'ok') {
-                        this.$message.success("指派成功！项目已转为'已分配'状态");
-                        this.assignVisible = false;
-                        this.loadPending(); // 刷新待分配列表，该项目会消失
                     } else {
                         this.$message.error(res.data);
                     }
                 });
             },
-            handlePageChange(val) { this.pi = val; this.loadData(); }
+            handleDelete(id) {
+                this.$confirm('确定删除此报价?', '提示').then(() => {
+                    let params = new URLSearchParams();
+                    params.append('id', id);
+                    axios.post('/deleteGivePrice', params).then(res => {
+                        if(res.data === 'ok'){
+                            this.$message.success("删除成功");
+                            this.loadData();
+                        } else {
+                            this.$message.error(res.data);
+                        }
+                    });
+                });
+            },
+            handlePageChange(val) { this.pi = val; this.loadData(); },
+
+            openPermDialog() {
+                this.targetStaffId = null;
+                this.targetPerm = { canQuery: false, canAdd: false, canUpdate: false, canDelete: false };
+                this.permDialogVisible = true;
+            },
+            loadTargetPerm() {
+                if(!this.targetStaffId) return;
+                axios.get('/permission/get', {
+                    params: { staffId: this.targetStaffId, module: 'price' }
+                }).then(res => {
+                    this.targetPerm = res.data;
+                });
+            },
+            savePerm() {
+                this.targetPerm.staffId = this.targetStaffId;
+                this.targetPerm.moduleName = 'price';
+                axios.post('/permission/save', this.targetPerm).then(res => {
+                    this.$message.success(res.data);
+                    this.permDialogVisible = false;
+                });
+            }
         }
     })
 </script>

@@ -137,15 +137,21 @@
                 dialogVisible: false, formTitle: '', form: {},
                 clientList: [], chanceList: [], selectedClientId: null, selectedChanceId: null,
                 myPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false },
-                isAdmin: false,
+
+                // 【修改1】直接从 SessionStorage 判断身份，只有管理员才显示齿轮
+                isAdmin: sessionStorage.getItem('currentRole') === 'admin',
+
                 permDialogVisible: false, staffList: [], targetStaffId: null,
                 targetPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false }
             }
         },
         mounted() {
-            // 【核心修改】并行检查权限和身份
             this.checkLoginStatus();
-            this.checkAdminRole();
+            this.loadOptions();
+            // 如果是管理员，额外加载员工列表
+            if (this.isAdmin) {
+                this.loadStaffList();
+            }
         },
         methods: {
             checkLoginStatus() {
@@ -157,13 +163,10 @@
                 }).catch(err => console.error("权限加载失败", err));
             },
 
-            checkAdminRole() {
+            loadStaffList() {
                 axios.get('/staff/getAll').then(res => {
-                    this.staffList = res.data;
-                    this.isAdmin = true;
-                    this.loadOptions();
-                }).catch(err => {
-                    this.isAdmin = false;
+                    // 【修改2】过滤掉管理员自己，只显示普通员工
+                    this.staffList = res.data.filter(item => item.post !== '管理员');
                 });
             },
 
@@ -181,6 +184,7 @@
                 params.append('clientNameKey', this.searchClient);
                 params.append('stateKey', this.searchState);
 
+                // 发送请求时带上身份标记（由 auth.js 自动处理，这里不用管）
                 axios.post('/findPageBidByKey', params).then(res => {
                     if(res.data && res.data.content) {
                         this.tableData = res.data.content;

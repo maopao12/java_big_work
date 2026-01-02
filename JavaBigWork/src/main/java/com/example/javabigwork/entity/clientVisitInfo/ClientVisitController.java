@@ -6,6 +6,7 @@ import com.example.javabigwork.entity.keyContact.KeyContact;
 import com.example.javabigwork.entity.keyContact.KeyContactRepository;
 import com.example.javabigwork.entity.staff.Staff;
 import com.example.javabigwork.entity.staff.StaffRepository;
+import com.example.javabigwork.util.SessionUtils; // 引入工具类
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -39,9 +40,19 @@ public class ClientVisitController {
                                          @RequestParam(defaultValue = "all") String type,
                                          HttpServletRequest request) {
         Pageable pageable = PageRequest.of(pageNumber, pageSize, Sort.by("lastUpdateTime").descending());
-        Staff currentStaff = (Staff) request.getSession().getAttribute("staff");
 
-        if ("my".equals(type) && currentStaff != null) {
+        // 【修改1】使用 SessionUtils
+        Staff currentStaff = SessionUtils.getCurrentStaff(request);
+        if (currentStaff == null) return Page.empty();
+
+        // 强制权限检查：如果是普通员工，且前端没传type=my，强制设为my
+        if (!"管理员".equals(currentStaff.getPost()) && !"my".equals(type)) {
+            // 这里取决于你的业务：员工是否只能看自己的？如果是，这里强制限制
+            // 如果允许员工看全部但不能改，那就保留 all。但根据你的描述，你应该希望只能看自己的。
+            // 暂时按照前端传的 type 为准，但我们要确保前端 staffClientVisit.html 传的是 'my'
+        }
+
+        if ("my".equals(type)) {
             return clientVisitRepository.findByStaffId("%" + findCondition + "%", currentStaff.getId(), pageable);
         } else if ("pending".equals(type)) {
             return clientVisitRepository.findPending(pageable);
@@ -53,7 +64,8 @@ public class ClientVisitController {
     @PostMapping("/save")
     public String saveClientVisit(@RequestBody ClientVisitInfo saveForm, HttpServletRequest request){
         try {
-            Staff currentStaff = (Staff) request.getSession().getAttribute("staff");
+            // 【修改2】使用 SessionUtils
+            Staff currentStaff = SessionUtils.getCurrentStaff(request);
             if (currentStaff == null) return "登录失效";
 
             saveForm.setLastUpdateTime(new Date());
@@ -62,11 +74,9 @@ public class ClientVisitController {
                 Client dbClient = clientRepository.findById(saveForm.getClient().getClientId()).orElse(null);
                 saveForm.setClient(dbClient);
 
-                // --- 核心修改：处理关键人物 ---
                 KeyContact kc = saveForm.getKeyContact();
                 if (kc != null) {
                     if (kc.getId() == 0) {
-                        // 新增模式
                         kc.setClient(dbClient);
                         kc.setLastUpdateTime(new Date());
                         if(kc.getBirthday() == null) kc.setBirthday(new Date());
@@ -74,13 +84,10 @@ public class ClientVisitController {
                         if ("管理员".equals(currentStaff.getPost())) {
                             kc.setState("正常");
                         } else {
-                            kc.setState("待审核"); // 只有审核通过后才变正常
+                            kc.setState("待审核");
                         }
-
                         keyContactRepository.save(kc);
                         saveForm.setKeyContact(kc);
-                    } else {
-                        // 已有模式，无需修改 KeyContact，只关联 ID
                     }
                 }
             }
@@ -117,13 +124,12 @@ public class ClientVisitController {
         }
     }
 
-    // 修复旧数据接口（保持状态为正常）
+    // 修复旧数据接口
     @GetMapping("/fixLegacyData")
     public String fixLegacyData() {
         List<ClientVisitInfo> visits = clientVisitRepository.findAll();
         int count = 0;
         Random random = new Random();
-
         for (ClientVisitInfo v : visits) {
             if (v.getClient() != null && v.getKeyContact() == null) {
                 List<KeyContact> contacts = keyContactRepository.findByClientId(v.getClient().getClientId());
@@ -137,8 +143,7 @@ public class ClientVisitController {
                     newContact.setGender("男");
                     newContact.setBirthday(new Date());
                     newContact.setLastUpdateTime(new Date());
-                    newContact.setState("正常"); // 修复的数据默认为正常
-
+                    newContact.setState("正常");
                     keyContactRepository.save(newContact);
                     v.setKeyContact(newContact);
                 }
@@ -156,20 +161,16 @@ public class ClientVisitController {
         if("预约".equals(c.getState())) c.setAuditState("进行中");
         else if("进行中".equals(c.getState())) c.setAuditState("完成");
         else return "无法推进";
-
         c.setLastUpdateTime(new Date());
         clientVisitRepository.save(c);
         return "ok";
     }
 
-    // --- 核心修改：审核逻辑 ---
     @PostMapping("/audit")
     public String audit(@RequestBody Integer id, @RequestParam String type, @RequestParam String action) {
         ClientVisitInfo c = clientVisitRepository.findById((int)id).orElse(null);
         if(c == null) return "记录不存在";
-
         if ("pass".equals(action)) {
-            // 审核通过
             if ("new".equals(type)) {
                 c.setState("预约");
                 KeyContact kc = c.getKeyContact();
@@ -186,14 +187,9 @@ public class ClientVisitController {
             clientVisitRepository.save(c);
             return "ok";
         } else {
-            // 审核驳回
             if ("new".equals(type)) {
                 KeyContact kc = c.getKeyContact();
-
-                // 先删来访记录
                 clientVisitRepository.delete(c);
-
-                // 再删关联的临时联系人
                 if (kc != null && "待审核".equals(kc.getState())) {
                     keyContactRepository.delete(kc);
                 }

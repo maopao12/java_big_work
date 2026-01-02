@@ -4,21 +4,20 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import java.util.List;
 
 public interface ClientVisitRepository extends JpaRepository<ClientVisitInfo, Integer>{
 
-    // 管理员
-    @Query("select c from ClientVisitInfo c where " +
-            "(:clientName is null or :clientName = '' or c.client.name like %:clientName%)")
+    @Query("select c from ClientVisitInfo c where (:clientName is null or :clientName = '' or c.client.name like %:clientName%)")
     Page<ClientVisitInfo> findClientVisitInfoPage(String clientName, Pageable pageable);
 
-    // 查待办
     @Query("select c from ClientVisitInfo c where c.state = '待审核' or c.auditState is not null")
     Page<ClientVisitInfo> findPending(Pageable pageable);
 
-    // 员工
-    @Query("select c from ClientVisitInfo c where " +
-            "(:clientName is null or :clientName = '' or c.client.name like %:clientName%) and " +
-            "c.liaisonMan.id = :staffId")
+    @Query("select c from ClientVisitInfo c where (:clientName is null or :clientName = '' or c.client.name like %:clientName%) and c.liaisonMan.id = :staffId")
     Page<ClientVisitInfo> findByStaffId(String clientName, int staffId, Pageable pageable);
+
+    // 【新增】根据关键人物ID查询关联记录
+    @Query("select c from ClientVisitInfo c where c.keyContact.id = ?1")
+    List<ClientVisitInfo> findByKeyContactId(int contactId);
 }

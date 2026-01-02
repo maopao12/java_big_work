@@ -11,6 +11,7 @@
     <style>
         body { margin: 10px; background-color: #fff; }
         .el-table .cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .empty-text { text-align: center; color: #909399; padding: 20px; }
     </style>
 </head>
 <body>
@@ -25,30 +26,54 @@
             <el-table-column prop="name" label="姓名" width="100" fixed></el-table-column>
             <el-table-column prop="client.name" label="所属客户" width="150" show-overflow-tooltip></el-table-column>
             <el-table-column prop="gender" label="性别" width="50"></el-table-column>
-            <el-table-column prop="birthday" label="生日" width="100">
-                <template slot-scope="scope">{{ scope.row.birthday ? scope.row.birthday.substring(0,10) : '' }}</template>
-            </el-table-column>
             <el-table-column prop="post" label="职务" width="100"></el-table-column>
-            <el-table-column prop="maritalStatus" label="婚姻状况" width="80"></el-table-column>
-            <el-table-column prop="hobbies" label="个人爱好" width="120" show-overflow-tooltip></el-table-column>
             <el-table-column prop="phone" label="电话" width="120"></el-table-column>
-            <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip></el-table-column>
             <el-table-column prop="isPrimaryContact" label="主要" width="70">
                 <template slot-scope="scope">
                     <el-tag size="mini" :type="scope.row.isPrimaryContact === '是' ? 'success' : 'info'">{{ scope.row.isPrimaryContact }}</el-tag>
                 </template>
             </el-table-column>
+            <el-table-column label="操作" width="120" align="center" fixed="right">
+                <template slot-scope="scope">
+                    <el-button size="mini" icon="el-icon-search" @click="handleViewRelated(scope.row)">关联记录</el-button>
+                </template>
+            </el-table-column>
         </el-table>
 
-        <el-pagination
-                @current-change="handlePageChange"
-                :current-page="pi"
-                :page-size="ps"
-                layout="total, prev, pager, next, jumper"
-                :total="total"
-                style="margin-top: 15px; text-align: center;">
-        </el-pagination>
+        <el-pagination @current-change="handlePageChange" :current-page="pi" :page-size="ps" layout="total, prev, pager, next, jumper" :total="total" style="margin-top: 15px; text-align: center;"></el-pagination>
     </el-card>
+
+    <el-dialog title="关联业务记录" :visible.sync="relatedVisible" width="60%">
+        <el-tabs value="visit">
+            <el-tab-pane label="客户来访记录" name="visit">
+                <div v-if="relatedInfo.visits && relatedInfo.visits.length > 0">
+                    <el-table :data="relatedInfo.visits" border stripe size="mini">
+                        <el-table-column prop="visitTime" label="来访时间" width="120"></el-table-column>
+                        <el-table-column prop="visitForWhat" label="目的"></el-table-column>
+                        <el-table-column prop="liaisonMan.name" label="接待人" width="100"></el-table-column>
+                        <el-table-column prop="state" label="状态" width="80"></el-table-column>
+                    </el-table>
+                </div>
+                <div v-else class="empty-text">暂无关联来访记录</div>
+            </el-tab-pane>
+            <el-tab-pane label="签订合同记录" name="contract">
+                <div v-if="relatedInfo.contracts && relatedInfo.contracts.length > 0">
+                    <el-table :data="relatedInfo.contracts" border stripe size="mini">
+                        <el-table-column prop="name" label="合同名称"></el-table-column>
+                        <el-table-column prop="totalPrice" label="金额" width="100"></el-table-column>
+                        <el-table-column prop="createTime" label="签订时间" width="160"></el-table-column>
+                        <el-table-column prop="state" label="状态" width="80">
+                            <template slot-scope="scope">{{scope.row.state===1?'已生效':'待审核'}}</template>
+                        </el-table-column>
+                    </el-table>
+                </div>
+                <div v-else class="empty-text">暂无关联合同记录</div>
+            </el-tab-pane>
+        </el-tabs>
+        <span slot="footer">
+            <el-button @click="relatedVisible = false">关 闭</el-button>
+        </span>
+    </el-dialog>
 </div>
 
 <script>
@@ -56,30 +81,25 @@
         el: '#app',
         data() {
             return {
-                loading: false,
-                tableData: [],
-                total: 0,
-                pi: 1, ps: 10,
-                searchKey: ''
+                loading: false, tableData: [], total: 0, pi: 1, ps: 10, searchKey: '',
+                relatedVisible: false, relatedInfo: { visits: [], contracts: [] }
             }
         },
-        mounted() {
-            this.loadData();
-        },
+        mounted() { this.loadData(); },
         methods: {
             loadData() {
                 this.loading = true;
-                axios.get('/keyContact/get', {
-                    params: { findCondition: this.searchKey, pageNumber: this.pi - 1, pageSize: this.ps }
-                }).then(res => {
-                    this.tableData = res.data.content;
-                    this.total = res.data.totalElements;
-                    this.loading = false;
+                axios.get('/keyContact/get', { params: { findCondition: this.searchKey, pageNumber: this.pi - 1, pageSize: this.ps } }).then(res => {
+                    this.tableData = res.data.content; this.total = res.data.totalElements; this.loading = false;
                 });
             },
-            handlePageChange(val) {
-                this.pi = val;
-                this.loadData();
+            handlePageChange(val) { this.pi = val; this.loadData(); },
+            // 查看关联信息
+            handleViewRelated(row) {
+                axios.get('/keyContact/getRelatedInfo', { params: { contactId: row.id } }).then(res => {
+                    this.relatedInfo = res.data;
+                    this.relatedVisible = true;
+                });
             }
         }
     })

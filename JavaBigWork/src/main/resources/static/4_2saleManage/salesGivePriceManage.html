@@ -123,16 +123,22 @@
                 dialogVisible: false, formTitle: '', form: {},
                 equipList: [], clientList: [], selectedEquipId: null, selectedClientId: null,
                 myPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false },
-                isAdmin: false,
+
+                // 【核心修复】直接读取 sessionStorage，不再被后端返回干扰
+                isAdmin: sessionStorage.getItem('currentRole') === 'admin',
+
                 permDialogVisible: false, staffList: [], targetStaffId: null,
                 targetPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false }
             }
         },
         mounted() {
-            // 【核心修改】并行执行：一个检查权限(用于加载数据)，一个检查身份(用于显示齿轮)
-            // 这样即使数据权限接口报错，只要身份检查通过，齿轮依然能显示，方便管理员修复问题。
             this.checkLoginStatus();
-            this.checkAdminRole();
+            this.loadOptions();
+
+            // 只有身份确认为 admin 时，才去加载员工列表
+            if (this.isAdmin) {
+                this.loadStaffList();
+            }
         },
         methods: {
             checkLoginStatus() {
@@ -141,21 +147,15 @@
                         this.myPerm = res.data;
                         if (this.myPerm.canQuery) this.loadData();
                     } else {
-                        // 返回空说明没登录
                         this.$message.warning('请先登录');
                     }
-                }).catch(err => console.error("权限加载失败，可能是数据库表未创建", err));
+                }).catch(err => console.error("权限加载失败", err));
             },
 
-            checkAdminRole() {
-                // 独立检查管理员身份
+            loadStaffList() {
                 axios.get('/staff/getAll').then(res => {
-                    this.staffList = res.data;
-                    // 如果能拉取到全员列表，说明是管理员
-                    this.isAdmin = true;
-                    this.loadOptions();
-                }).catch(err => {
-                    this.isAdmin = false;
+                    // 【过滤管理员】只保留普通员工
+                    this.staffList = res.data.filter(item => item.post !== '管理员');
                 });
             },
 
@@ -173,7 +173,6 @@
                 params.append('clientName', this.searchClient);
 
                 axios.post('/findPageGivePriceByKey', params).then(res => {
-                    // 【安全修复】防止res.data为空导致报错
                     if(res.data && res.data.content) {
                         this.tableData = res.data.content;
                         this.total = res.data.totalElements;
