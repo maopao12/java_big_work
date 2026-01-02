@@ -81,7 +81,7 @@
 
         <el-container>
             <el-header style="text-align: right; font-size: 12px; background-color: #fff; border-bottom: 1px solid #e6e6e6; line-height: 60px;">
-                <span>欢迎您，员工</span>
+                <span>欢迎您，<span style="color: #409EFF; font-weight: bold;">{{ staffName }}</span> 员工</span>
             </el-header>
 
             <el-main style="padding: 0;">
@@ -96,37 +96,47 @@
         el: '#app',
         data() {
             return {
-                // 默认选中第1项
+                staffName: '', // 修改点 2：新增变量存储名字
                 activeIndex: '1',
-                // 默认显示的页面路径（对应第1项）
                 srcPath: '/generalStaff/staffClientVisit.html',
-
-                // 页面路径数组，索引对应 (index - 1)
                 iframe_src: [
-                    "/generalStaff/staffClientVisit.html",      // index 1:
-                    "/generalStaff/staffSaleChance.html",   // index 2
-                    "/4_2saleManage/productQuery.html",         // index 3
-                    "/4_2saleManage/salesGivePriceManage.html", // index 4
-                    "/4_2saleManage/bidManage.html",            // index 5
-                    "",                                         // index 6: 退出登录 (无页面)
-                    "/generalStaff/changePassword.html",        // index 7
-                    "/generalStaff/keyContactQuery.html",       // index 8
-                    "/generalStaff/staffContract.html"          // index 9
+                    "/generalStaff/staffClientVisit.html",
+                    "/generalStaff/staffSaleChance.html",
+                    "/4_2saleManage/productQuery.html",
+                    "/4_2saleManage/salesGivePriceManage.html",
+                    "/4_2saleManage/bidManage.html",
+                    "",
+                    "/generalStaff/changePassword.html",
+                    "/generalStaff/keyContactQuery.html",
+                    "/generalStaff/staffContract.html"
                 ]
             };
         },
+        mounted() {
+            // 修改点 3：页面加载时请求后端获取当前登录用户信息
+            this.getSession();
+        },
         methods: {
+            getSession() {
+                axios.post('/getSession').then(res => {
+                    // 假设后端返回的是 Staff 对象，且包含 name 字段
+                    if (res.data && res.data.name) {
+                        this.staffName = res.data.name;
+                    } else {
+                        this.staffName = ''; // 如果获取失败，就不显示名字
+                    }
+                }).catch(err => {
+                    console.error("获取用户信息失败", err);
+                });
+            },
             handleSelect(key) {
                 if (key == '6') {
-                    // 退出登录逻辑
                     this.$confirm('确定要退出登录吗?', '提示', { type: 'warning' }).then(() => {
-                        // 调用后端清理 Session
                         axios.post('/removeSession').finally(() => {
                             window.location.href = '/login/login.html';
                         });
                     }).catch(() => {});
                 } else {
-                    // 切换 iframe 路径
                     this.activeIndex = key;
                     let idx = parseInt(key) - 1;
                     if (this.iframe_src[idx]) {

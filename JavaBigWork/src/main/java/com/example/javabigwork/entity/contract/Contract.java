@@ -1,7 +1,8 @@
 package com.example.javabigwork.entity.contract;
 
 import com.example.javabigwork.entity.client.Client;
-import com.example.javabigwork.entity.keyContact.KeyContact; // 【1. 引入 KeyContact】
+import com.example.javabigwork.entity.equipment.Equipment; // 【引入产品实体】
+import com.example.javabigwork.entity.keyContact.KeyContact;
 import com.example.javabigwork.entity.salesArea.SalesArea;
 import com.example.javabigwork.entity.staff.Staff;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -29,7 +30,18 @@ public class Contract { // 合同
     @JsonIgnoreProperties({"contracts", "projectChances", "afterSales", "clientVisitInfos", "keyContacts"})
     private Client client;
 
-    // 【2. 新增字段：关联关键人物（签订人）】
+    // --- 新增功能开始 ---
+
+    // 关联的产品
+    @ManyToOne
+    @JoinColumn(name = "equipment_id")
+    private Equipment equipment;
+
+    // 购买数量
+    private Integer equipmentCount;
+
+    // --- 新增功能结束 ---
+
     @ManyToOne
     @JoinColumn(name = "key_contact_id")
     private KeyContact keyContact;
@@ -52,7 +64,7 @@ public class Contract { // 合同
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date endTime; // 合同交货期
 
-    private Float totalPrice; // 总价
+    private Float totalPrice; // 总价（现在将由后端自动计算）
 
     private String customerName; // 客户名称备份
 

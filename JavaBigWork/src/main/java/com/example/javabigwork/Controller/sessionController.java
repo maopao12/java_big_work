@@ -22,4 +22,10 @@ public class sessionController {
     public void removeSession(HttpServletRequest request) {
         request.getSession().invalidate();
     }
+
+    @PostMapping("/getSession")
+    public Staff getSession(HttpServletRequest request) {
+        // 从 Session 中获取名为 "staff" 的对象并返回
+        return (Staff) request.getSession().getAttribute("staff");
+    }
 }

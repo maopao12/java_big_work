@@ -22,10 +22,18 @@
         <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
             <el-table-column prop="name" label="合同名称"></el-table-column>
             <el-table-column prop="client.name" label="客户名称"></el-table-column>
+            <el-table-column label="关联产品" width="180">
+                <template slot-scope="scope">
+                    <span v-if="scope.row.equipment" style="color: #409EFF; font-weight: bold;">
+                        {{ scope.row.equipment.name }} x {{ scope.row.equipmentCount }}
+                    </span>
+                    <span v-else style="color:#ccc">未关联</span>
+                </template>
+            </el-table-column>
             <el-table-column label="签订人" width="140">
                 <template slot-scope="scope"><el-tag size="mini" type="info" v-if="scope.row.keyContact">{{ scope.row.keyContact.name }}</el-tag><span v-else style="color:#ccc">未关联</span></template>
             </el-table-column>
-            <el-table-column prop="totalPrice" label="总金额"></el-table-column>
+            <el-table-column prop="totalPrice" label="总金额 (元)"></el-table-column>
             <el-table-column prop="createTime" label="签订日期" width="160"></el-table-column>
             <el-table-column prop="state" label="状态" width="100" align="center">
                 <template slot-scope="scope"><el-tag v-if="scope.row.state === 1" type="success">已通过</el-tag><el-tag v-else type="warning">待审核</el-tag></template>
@@ -42,6 +50,24 @@
                 <el-col :span="12"><el-form-item label="合同名称"><el-input v-model="form.name"></el-input></el-form-item></el-col>
                 <el-col :span="12"><el-form-item label="选择客户"><el-select v-model="selectedClientIndex" filterable placeholder="请选择客户" style="width: 100%;" @change="onClientChange"><el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="index"></el-option></el-select></el-form-item></el-col>
             </el-row>
+
+            <div style="background-color: #f0f9eb; padding: 10px; border-radius: 4px; margin-bottom: 15px; border: 1px dashed #67c23a;">
+                <el-row :gutter="20">
+                    <el-col :span="12">
+                        <el-form-item label="选择产品" required>
+                            <el-select v-model="selectedProductId" filterable placeholder="请选择产品" style="width: 100%;" @change="calculatePrice">
+                                <el-option v-for="p in productList" :key="p.id" :label="p.name + ' (库存:' + p.num + ', ￥' + p.price + ')'" :value="p.id" :disabled="parseInt(p.num) <= 0">
+                                </el-option>
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="12">
+                        <el-form-item label="购买数量" required>
+                            <el-input v-model="buyNum" type="number" min="1" placeholder="请输入数量" @input="calculatePrice"></el-input>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+            </div>
             <el-form-item label="签订人" required v-if="selectedClientIndex !== null">
                 <div class="contact-box">
                     <el-radio-group v-model="contactMode" style="margin-bottom: 15px;"><el-radio label="exist">选择已有人物</el-radio><el-radio label="new">新增关键人物</el-radio></el-radio-group>
@@ -73,7 +99,7 @@
             </el-form-item>
             <el-row :gutter="20">
                 <el-col :span="12"><el-form-item label="所属片区"><el-select v-model="selectedAreaId" placeholder="请选择片区" style="width: 100%;"><el-option v-for="item in areaList" :key="item.id" :label="item.name" :value="item.id"></el-option></el-select></el-form-item></el-col>
-                <el-col :span="12"><el-form-item label="总金额"><el-input v-model="form.totalPrice" type="number"></el-input></el-form-item></el-col>
+                <el-col :span="12"><el-form-item label="总金额"><el-input v-model="form.totalPrice" readonly placeholder="自动计算"></el-input></el-form-item></el-col>
             </el-row>
             <el-row :gutter="20">
                 <el-col :span="12"><el-form-item label="签订日期"><el-date-picker v-model="form.createTime" type="datetime" value-format="yyyy-MM-dd HH:mm:ss" placeholder="选择日期" style="width: 100%;"></el-date-picker></el-form-item></el-col>
@@ -89,7 +115,10 @@
         el: '#app',
         data() {
             return {
-                loading: false, tableData: [], total: 0, pi: 1, ps: 8, searchKey: '', dialogVisible: false, formTitle: '新增合同', form: {}, clientList: [], areaList: [], selectedClientIndex: null, selectedAreaId: null,
+                loading: false, tableData: [], total: 0, pi: 1, ps: 8, searchKey: '', dialogVisible: false, formTitle: '新增合同', form: {}, clientList: [], areaList: [],
+                productList: [], // 新增：产品列表
+                selectedClientIndex: null, selectedAreaId: null,
+                selectedProductId: null, buyNum: 1, // 新增：选中产品ID和数量
                 contactMode: 'exist', contactList: [], selectedContactId: null, newContact: { id: 0, name: '', gender: '男', birthday: '', phone: '', post: '', hobbies: '', maritalStatus: '', isPrimaryContact: '否' }
             }
         },
@@ -99,7 +128,23 @@
             loadData() {
                 this.loading = true; axios.get('/contract/get', { params: { findCondition: this.searchKey, pageNumber: this.pi - 1, pageSize: this.ps, type: 'my' } }).then(res => { this.tableData = res.data.content; this.total = res.data.totalElements; this.loading = false; });
             },
-            loadOptions() { axios.post('/client/getAll').then(res => this.clientList = res.data); axios.get('/salesArea/getAll').then(res => this.areaList = res.data); },
+            loadOptions() {
+                axios.post('/client/getAll').then(res => this.clientList = res.data);
+                axios.get('/salesArea/getAll').then(res => this.areaList = res.data);
+                // 新增：加载产品列表
+                axios.get('/equipment/getAll').then(res => this.productList = res.data);
+            },
+            // 新增：自动计算价格
+            calculatePrice() {
+                if(!this.selectedProductId) {
+                    this.form.totalPrice = '';
+                    return;
+                }
+                let product = this.productList.find(p => p.id === this.selectedProductId);
+                if(product && this.buyNum > 0) {
+                    this.form.totalPrice = (parseFloat(product.price) * parseInt(this.buyNum)).toFixed(2);
+                }
+            },
             onClientChange(index) {
                 let client = this.clientList[index]; if(client) { if(client.area) this.selectedAreaId = client.area.id; this.loadContacts(client.clientId); }
             },
@@ -108,13 +153,28 @@
                 axios.get('/keyContact/getByClientId', { params: { clientId: clientId } }).then(res => { this.contactList = res.data; this.contactMode = this.contactList.length > 0 ? 'exist' : 'new'; });
             },
             handleAdd() {
-                let nowStr = this.formatDate(new Date()); this.form = { id: 0, name: '', totalPrice: '', createTime: nowStr, endTime: '', content: '', client: null, area: null };
-                this.selectedClientIndex = null; this.selectedAreaId = null; this.contactMode = 'exist'; this.contactList = []; this.selectedContactId = null;
+                let nowStr = this.formatDate(new Date());
+                this.form = { id: 0, name: '', totalPrice: '', createTime: nowStr, endTime: '', content: '', client: null, area: null };
+                this.selectedClientIndex = null; this.selectedAreaId = null;
+                this.selectedProductId = null; this.buyNum = 1; // 重置产品
+                this.contactMode = 'exist'; this.contactList = []; this.selectedContactId = null;
                 this.newContact = { id: 0, name: '', gender: '男', birthday: '', phone: '', post: '', hobbies: '', maritalStatus: '', isPrimaryContact: '否' }; this.dialogVisible = true;
             },
             save() {
-                if(this.selectedClientIndex === null) return this.$message.warning("请选择客户"); if(!this.selectedAreaId) return this.$message.warning("请选择片区");
-                let submitForm = JSON.parse(JSON.stringify(this.form)); submitForm.client = this.clientList[this.selectedClientIndex]; submitForm.area = this.areaList.find(a => a.id === this.selectedAreaId);
+                if(this.selectedClientIndex === null) return this.$message.warning("请选择客户");
+                if(!this.selectedAreaId) return this.$message.warning("请选择片区");
+                // 新增校验
+                if(!this.selectedProductId) return this.$message.warning("请选择关联产品");
+                if(this.buyNum <= 0) return this.$message.warning("购买数量必须大于0");
+
+                let submitForm = JSON.parse(JSON.stringify(this.form));
+                submitForm.client = this.clientList[this.selectedClientIndex];
+                submitForm.area = this.areaList.find(a => a.id === this.selectedAreaId);
+
+                // 封装产品参数
+                submitForm.equipment = { id: this.selectedProductId };
+                submitForm.equipmentCount = this.buyNum;
+
                 if (this.contactMode === 'exist') {
                     if (!this.selectedContactId) return this.$message.warning("请选择已有联系人"); submitForm.keyContact = { id: this.selectedContactId };
                 } else {
