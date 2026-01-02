@@ -6,6 +6,7 @@ import com.example.javabigwork.entity.permission.ModulePermission;
 import com.example.javabigwork.entity.permission.ModulePermissionRepository;
 import com.example.javabigwork.entity.projectChance.ProjectChanceRepository;
 import com.example.javabigwork.entity.staff.Staff;
+import com.example.javabigwork.util.SessionUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -26,7 +27,7 @@ public class BidController extends PageTable {
     private ModulePermissionRepository permissionRepository;
 
     private boolean checkAuth(HttpServletRequest request, String type) {
-        Staff staff = (Staff) request.getSession().getAttribute("staff");
+        Staff staff = SessionUtils.getCurrentStaff(request);
         if (staff == null) return false;
         if ("管理员".equals(staff.getPost())) return true;
 

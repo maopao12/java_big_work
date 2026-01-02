@@ -6,6 +6,7 @@ import com.example.javabigwork.entity.equipment.EquipmentRepository;
 import com.example.javabigwork.entity.permission.ModulePermission;
 import com.example.javabigwork.entity.permission.ModulePermissionRepository;
 import com.example.javabigwork.entity.staff.Staff;
+import com.example.javabigwork.util.SessionUtils; // 【1. 新增：引入工具类】
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -25,8 +26,12 @@ public class GivePriceController extends PageTable {
     @Autowired
     private ModulePermissionRepository permissionRepository;
 
+    // 【2. 重点修改这里】
     private boolean checkAuth(HttpServletRequest request, String type) {
-        Staff staff = (Staff) request.getSession().getAttribute("staff");
+        // 旧代码：Staff staff = (Staff) request.getSession().getAttribute("staff");
+        // 新代码：使用 SessionUtils 智能获取
+        Staff staff = SessionUtils.getCurrentStaff(request);
+
         if (staff == null) return false;
         if ("管理员".equals(staff.getPost())) return true;
 
@@ -42,6 +47,7 @@ public class GivePriceController extends PageTable {
         }
     }
 
+    // 下面的代码保持原样，不需要改动，因为它们都调用了 checkAuth
     @PostMapping("/findPageGivePriceByKey")
     public Page findPageEquipmentByKey(String pi, String ps, String equipmentName, String clientName, HttpServletRequest request) {
 

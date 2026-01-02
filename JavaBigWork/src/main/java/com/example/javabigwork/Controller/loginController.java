@@ -6,6 +6,7 @@ import java.util.Date;
 import com.example.javabigwork.entity.staff.Staff;
 import com.example.javabigwork.entity.staff.StaffRepository;
 
+import com.example.javabigwork.util.SessionUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -29,37 +30,35 @@ public class loginController {
     @PostMapping("/login")
     public String userLogin(@RequestParam String username,
                             @RequestParam String password,
-                            @RequestParam String loginType, // 新增参数
+                            @RequestParam String loginType,
                             HttpServletRequest request)
     {
-        // 1. 基础账号密码验证
         Staff staff = staffRepository.findByUsernameAndPassword(username, password);
 
         if(staff != null){
-            String post = staff.getPost(); // 获取职位，例如 "管理员" 或 "营销人员"
+            String post = staff.getPost();
 
-            // 2. 身份隔离校验 (关键修改)
-
-            // 情况A：如果是管理员登录窗口 (loginType="admin")，但角色不是管理员
+            // ... (原本的角色校验逻辑保持不变) ...
             if ("admin".equals(loginType) && !"管理员".equals(post)) {
-                return "role_error"; // 返回角色错误，前端提示"您不是管理员"
+                return "role_error";
             }
-
-            // 情况B：如果是普通员工登录窗口 (loginType="staff")，但角色是管理员
-            // (根据您的要求：普通登录页面不能登录管理员账号)
             if ("staff".equals(loginType) && "管理员".equals(post)) {
-                return "role_error"; // 返回角色错误，前端提示"管理员请使用专有通道登录"
+                return "role_error";
             }
 
-            // 3. 登录成功，写入Session
-            request.getSession().setAttribute("staff", staff);
-            return post; // 返回职位，用于前端跳转
+            // 【重点修改这里】不再存单一的 "staff"，而是分开存
+            if ("admin".equals(loginType)) {
+                request.getSession().setAttribute(SessionUtils.KEY_ADMIN, staff);
+            } else {
+                request.getSession().setAttribute(SessionUtils.KEY_STAFF, staff);
+            }
+
+            return post;
         } else {
-            return "error"; // 用户名或密码错误
+            return "error";
         }
     }
 
-    // ... 下面的 register 和 logout 方法保持不变，不需要修改 ...
 
     @PostMapping("/register")
     public String register(@RequestBody Staff staff) {

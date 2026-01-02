@@ -372,8 +372,10 @@
                             this.$message.success('登录成功，正在跳转...');
                             setTimeout(() => {
                                 if (result === '管理员') {
+                                    sessionStorage.setItem('currentRole', 'admin');
                                     window.location.href = '/leader/leader.html';
                                 } else {
+                                    sessionStorage.setItem('currentRole', 'staff');
                                     window.location.href = '/generalStaff/generalStaff.html';
                                 }
                             }, 1000);
