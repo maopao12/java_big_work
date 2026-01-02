@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>数据驾驶舱</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body { margin: 20px; background-color: #f5f7fa; }
+        .data-card { color: #fff; cursor: pointer; transition: all 0.3s; }
+        .data-card:hover { transform: translateY(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .card-header { font-size: 16px; opacity: 0.9; }
+        .card-num { font-size: 32px; font-weight: bold; margin-top: 10px; }
+        .chart-box { background: #fff; padding: 20px; border-radius: 8px; margin-top: 20px; min-height: 400px; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-row :gutter="20">
+        <el-col :span="6">
+            <el-card shadow="hover" class="data-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <div class="card-header"><i class="el-icon-s-custom"></i> 客户总数</div>
+                <div class="card-num">{{ clientCount }}</div>
+            </el-card>
+        </el-col>
+        <el-col :span="6">
+            <el-card shadow="hover" class="data-card" style="background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%); color: #555;">
+                <div class="card-header"><i class="el-icon-user-solid"></i> 员工总数</div>
+                <div class="card-num">{{ staffCount }}</div>
+            </el-card>
+        </el-col>
+        <el-col :span="6">
+            <el-card shadow="hover" class="data-card" style="background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); color: #444;">
+                <div class="card-header"><i class="el-icon-tickets"></i> 签订合同数</div>
+                <div class="card-num">{{ contractCount }}</div>
+            </el-card>
+        </el-col>
+        <el-col :span="6">
+            <el-card shadow="hover" class="data-card" style="background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%); color: #444;">
+                <div class="card-header"><i class="el-icon-money"></i> 合同总金额 (元)</div>
+                <div class="card-num">¥ {{ totalSales.toLocaleString() }}</div>
+            </el-card>
+        </el-col>
+    </el-row>
+
+    <el-row :gutter="20" style="margin-top: 20px;">
+        <el-col :span="12">
+            <div class="chart-box" id="pieChart"></div>
+        </el-col>
+        <el-col :span="12">
+            <div class="chart-box" id="barChart"></div>
+        </el-col>
+    </el-row>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                clientCount: 0,
+                staffCount: 0,
+                contractCount: 0,
+                totalSales: 0,
+
+                // 数据源
+                clients: [],
+                contracts: [],
+                salesAreas: []
+            }
+        },
+        mounted() {
+            this.initData();
+        },
+        methods: {
+            async initData() {
+                // 并发请求所有基础数据
+                try {
+                    const [resClient, resStaff, resContract, resArea] = await Promise.all([
+                        axios.post('/client/getAll'),
+                        axios.get('/staff/getAll'), // 注意：StaffController可能需要补一个getAll接口，如果没有就用 /staff/get 分页查
+                        axios.get('/contract/get?findCondition=&pageNumber=0&pageSize=1000'), // 临时用分页接口拉取全部
+                        axios.get('/salesArea/getAll')
+                    ]);
+
+                    // 1. 处理基础计数
+                    this.clients = resClient.data;
+                    this.clientCount = this.clients.length;
+
+                    this.staffCount = resStaff.data.length;
+
+                    this.contracts = resContract.data.content; // 注意这里是 content
+                    this.contractCount = this.contracts.length;
+
+                    // 计算总销售额
+                    this.totalSales = this.contracts.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
+
+                    // 2. 渲染图表
+                    this.initPieChart(resArea.data);
+                    this.initBarChart();
+
+                } catch (e) {
+                    console.error("数据加载失败，请确保已登录或接口正常", e);
+                    // 模拟数据防止页面空白（如果接口报错）
+                    this.clientCount = '-';
+                }
+            },
+
+            // 饼图：各片区客户分布
+            initPieChart(areas) {
+                let myChart = echarts.init(document.getElementById('pieChart'));
+
+                // 统计每个片区的客户数量
+                let data = areas.map(area => {
+                    let count = this.clients.filter(c => c.area && c.area.id === area.id).length;
+                    return { value: count, name: area.name };
+                });
+
+                let option = {
+                    title: { text: '各片区客户分布', left: 'center' },
+                    tooltip: { trigger: 'item' },
+                    legend: { orient: 'vertical', left: 'left' },
+                    series: [
+                        {
+                            name: '客户数量',
+                            type: 'pie',
+                            radius: '50%',
+                            data: data,
+                            emphasis: {
+                                itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0, 0, 0, 0.5)' }
+                            }
+                        }
+                    ]
+                };
+                myChart.setOption(option);
+            },
+
+            // 柱状图：合同金额 Top 5
+            initBarChart() {
+                let myChart = echarts.init(document.getElementById('barChart'));
+
+                // 排序取前5名大合同
+                let sortedContracts = [...this.contracts].sort((a, b) => (b.totalPrice || 0) - (a.totalPrice || 0)).slice(0, 5);
+
+                let xData = sortedContracts.map(c => c.name);
+                let yData = sortedContracts.map(c => c.totalPrice);
+
+                let option = {
+                    title: { text: '近期大额合同 Top 5', left: 'center' },
+                    tooltip: { trigger: 'axis' },
+                    xAxis: { type: 'category', data: xData, axisLabel: { interval: 0, rotate: 30 } },
+                    yAxis: { type: 'value' },
+                    series: [
+                        {
+                            data: yData,
+                            type: 'bar',
+                            itemStyle: { color: '#5470c6' }
+                        }
+                    ]
+                };
+                myChart.setOption(option);
+            }
+        }
+    })
+</script>
+</body>
+</html>

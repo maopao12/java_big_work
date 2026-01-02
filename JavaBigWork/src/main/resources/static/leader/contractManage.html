@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>合同管理（管理员）</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <el-tabs v-model="activeTab" @tab-click="handleTabClick">
+            <el-tab-pane label="正式合同列表" name="formal">
+                <div style="margin-bottom: 15px;">
+                    <el-input v-model="searchKey" placeholder="输入合同名称搜索" style="width: 200px;" size="small" clearable @clear="loadData"></el-input>
+                    <el-button type="primary" size="small" icon="el-icon-search" @click="loadData">查询</el-button>
+                    <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增合同</el-button>
+                </div>
+                <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+                    <el-table-column prop="name" label="合同名称"></el-table-column>
+                    <el-table-column prop="client.name" label="客户名称"></el-table-column>
+                    <el-table-column prop="principal.name" label="负责人"></el-table-column>
+                    <el-table-column prop="totalPrice" label="总金额"></el-table-column>
+                    <el-table-column prop="createTime" label="签订日期" width="160"></el-table-column>
+                    <el-table-column prop="state" label="状态" width="100">
+                        <template slot-scope="scope">
+                            <el-tag type="success">已生效</el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="操作" width="150" align="center">
+                        <template slot-scope="scope">
+                            <el-button size="mini" type="primary" @click="handleEdit(scope.row)">编辑</el-button>
+                            <el-button size="mini" type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </el-tab-pane>
+
+            <el-tab-pane label="待审核合同" name="pending">
+                <span slot="label">
+                    待审核合同 <el-badge :value="pendingTotal" class="item" v-if="pendingTotal>0" type="danger"></el-badge>
+                </span>
+                <el-alert title="以下是员工提交的合同，请审核" type="info" show-icon :closable="false" style="margin-bottom: 10px;"></el-alert>
+
+                <el-table :data="pendingData" border stripe style="width: 100%" v-loading="loading">
+                    <el-table-column prop="name" label="合同名称"></el-table-column>
+                    <el-table-column prop="client.name" label="客户名称"></el-table-column>
+                    <el-table-column prop="principal.name" label="提交人/负责人"></el-table-column>
+                    <el-table-column prop="totalPrice" label="总金额"></el-table-column>
+                    <el-table-column prop="createTime" label="签订日期" width="160"></el-table-column>
+                    <el-table-column label="操作" width="200" align="center">
+                        <template slot-scope="scope">
+                            <el-button size="mini" type="success" @click="audit(scope.row.id, 'pass')">通过</el-button>
+                            <el-button size="mini" type="danger" @click="audit(scope.row.id, 'reject')">驳回</el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </el-tab-pane>
+        </el-tabs>
+
+        <el-pagination
+                v-if="activeTab === 'formal'"
+                @current-change="handlePageChange"
+                :current-page="pi"
+                :page-size="ps"
+                layout="total, prev, pager, next, jumper"
+                :total="total"
+                style="margin-top: 15px; text-align: center;">
+        </el-pagination>
+    </el-card>
+
+    <el-dialog :title="formTitle" :visible.sync="dialogVisible" width="50%">
+        <el-form :model="form" label-width="100px">
+            <el-form-item label="合同名称">
+                <el-input v-model="form.name"></el-input>
+            </el-form-item>
+            <el-form-item label="选择客户">
+                <el-select v-model="selectedClientIndex" placeholder="请选择客户" style="width: 100%;" @change="onClientChange">
+                    <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="index"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="所属片区">
+                <el-select v-model="selectedAreaId" placeholder="请选择片区" style="width: 100%;">
+                    <el-option v-for="item in areaList" :key="item.id" :label="item.name" :value="item.id"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="总金额">
+                <el-input v-model="form.totalPrice" type="number"></el-input>
+            </el-form-item>
+            <el-form-item label="签订日期">
+                <el-date-picker v-model="form.createTime" type="datetime" value-format="yyyy-MM-dd HH:mm:ss" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="交货日期">
+                <el-date-picker v-model="form.endTime" type="datetime" value-format="yyyy-MM-dd HH:mm:ss" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="合同内容">
+                <el-input type="textarea" v-model="form.content" rows="3"></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="dialogVisible = false">取 消</el-button>
+            <el-button type="primary" @click="save">确 定</el-button>
+        </span>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                activeTab: 'formal',
+
+                // 正式合同数据
+                tableData: [],
+                total: 0,
+                pi: 1, ps: 8,
+                searchKey: '',
+
+                // 待审核数据
+                pendingData: [],
+                pendingTotal: 0,
+
+                dialogVisible: false,
+                formTitle: '新增合同',
+                form: { id: 0, name: '', totalPrice: '', createTime: '', endTime: '', content: '', client: null, area: null, customerName: '' },
+
+                clientList: [],
+                areaList: [],
+                selectedClientIndex: null,
+                selectedAreaId: null
+            }
+        },
+        mounted() {
+            this.loadData();      // 加载正式合同
+            this.loadPending();   // 加载待审核合同
+            this.loadOptions();   // 加载下拉框选项
+        },
+        methods: {
+            handleTabClick(tab) {
+                if(tab.name === 'formal') this.loadData();
+                if(tab.name === 'pending') this.loadPending();
+            },
+            // 加载正式合同
+            loadData() {
+                this.loading = true;
+                axios.get('/contract/get', {
+                    params: { findCondition: this.searchKey, pageNumber: this.pi - 1, pageSize: this.ps, type: 'all' }
+                }).then(res => {
+                    this.tableData = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                });
+            },
+            // 加载待审核合同
+            loadPending() {
+                axios.get('/contract/get', {
+                    params: { findCondition: '', pageNumber: 0, pageSize: 100, type: 'pending' }
+                }).then(res => {
+                    this.pendingData = res.data.content;
+                    this.pendingTotal = res.data.totalElements;
+                });
+            },
+            loadOptions() {
+                axios.post('/client/getAll').then(res => this.clientList = res.data);
+                axios.get('/salesArea/getAll').then(res => this.areaList = res.data);
+            },
+            onClientChange(index) {
+                // 自动选择该客户对应的片区
+                let client = this.clientList[index];
+                if(client && client.area) {
+                    this.selectedAreaId = client.area.id;
+                }
+            },
+            handleAdd() {
+                this.formTitle = "新增合同";
+                this.form = { id: 0, name: '', totalPrice: '', createTime: new Date(), endTime: '', content: '', client: null, area: null };
+                this.selectedClientIndex = null;
+                this.selectedAreaId = null;
+                this.dialogVisible = true;
+            },
+            handleEdit(row) {
+                this.formTitle = "编辑合同";
+                this.form = JSON.parse(JSON.stringify(row));
+
+                // 回显下拉框
+                if(row.client) this.selectedClientIndex = this.clientList.findIndex(c => c.clientId === row.client.clientId);
+                if(row.area) this.selectedAreaId = row.area.id;
+
+                this.dialogVisible = true;
+            },
+            save() {
+                if(this.selectedClientIndex === null) return this.$message.warning("请选择客户");
+                if(!this.selectedAreaId) return this.$message.warning("请选择片区");
+
+                this.form.client = this.clientList[this.selectedClientIndex];
+                this.form.area = this.areaList.find(a => a.id === this.selectedAreaId);
+
+                // 时间处理：如果是空字符串设为null
+                if(this.form.endTime === '') this.form.endTime = null;
+
+                axios.post('/contract/save', this.form).then(res => {
+                    if (res.data.includes("成功")) {
+                        this.$message.success(res.data);
+                        this.dialogVisible = false;
+                        this.loadData();
+                        this.loadPending(); // 可能有变动，一起刷
+                    } else {
+                        this.$message.error(res.data);
+                    }
+                });
+            },
+            handleDelete(id) {
+                this.$confirm('确定删除?', '提示', { type: 'warning' }).then(() => {
+                    axios.post('/contract/delete', id, { headers: { 'Content-Type': 'application/json' } })
+                        .then(res => {
+                            this.$message.success("删除成功");
+                            this.loadData();
+                        });
+                });
+            },
+            // 审核操作
+            audit(id, action) {
+                let msg = action === 'pass' ? '确定通过该合同?' : '确定驳回该合同?';
+                this.$confirm(msg, '审核', { type: 'info' }).then(() => {
+                    axios.post('/contract/audit?action=' + action, id, { headers: { 'Content-Type': 'application/json' } })
+                        .then(res => {
+                            if(res.data === 'ok') {
+                                this.$message.success("操作成功");
+                                this.loadPending();
+                                this.loadData();
+                            } else {
+                                this.$message.error("操作失败");
+                            }
+                        });
+                });
+            },
+            handlePageChange(p) {
+                this.pi = p;
+                this.loadData();
+            }
+        }
+    })
+</script>
+</body>
+</html>

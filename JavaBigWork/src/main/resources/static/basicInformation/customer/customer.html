@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>客户管理</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; }
+        .el-dialog .el-form-item { margin-bottom: 15px; }
+        .el-select { width: 100%; }
+    </style>
+</head>
+<body>
+<div id="customer">
+    <el-row style="margin-bottom: 20px; line-height: 40px;">
+        <el-col :span="4">
+            <el-button @click="openAddDialog" type="success" icon="el-icon-plus">新增客户</el-button>
+        </el-col>
+        <el-col :span="8" :offset="8" style="text-align: right;">
+            <el-input v-model="findCondition" placeholder="请输入客户名称搜索" clearable @clear="findAll(1)">
+                <el-button slot="append" icon="el-icon-search" @click="findAll(1)"></el-button>
+            </el-input>
+        </el-col>
+    </el-row>
+
+    <el-table :data="customers" border stripe style="width: 100%" v-loading="loading">
+        <el-table-column prop="clientId" label="编号" width="80"></el-table-column>
+        <el-table-column prop="name" label="名称"></el-table-column>
+        <el-table-column prop="unit" label="单位"></el-table-column>
+        <el-table-column label="所属区域" width="120">
+            <template slot-scope="scope">{{ scope.row.area ? scope.row.area.name : '未分配' }}</template>
+        </el-table-column>
+        <el-table-column prop="industry" label="行业"></el-table-column>
+        <el-table-column prop="district" label="地区"></el-table-column>
+        <el-table-column prop="attribute" label="属性"></el-table-column>
+        <el-table-column prop="credit" label="信用评级"></el-table-column>
+        <el-table-column prop="phone" label="联系电话"></el-table-column>
+        <el-table-column label="操作" width="280" fixed="right">
+            <template slot-scope="scope">
+                <el-button @click="openEditDialog(scope.row)" type="primary" size="mini">编辑</el-button>
+                <el-button @click="del(scope.row.clientId)" type="danger" size="mini">删除</el-button>
+                <el-button @click="openDrawer(scope.row)" type="info" size="mini">相关信息</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+
+    <el-pagination
+            layout="prev, pager, next, total"
+            :page-size="pageSize"
+            :current-page="pageNumber"
+            @current-change="findAll"
+            :total="total"
+            style="text-align: center; margin-top: 20px;">
+    </el-pagination>
+
+    <el-dialog :title="dialogTitle" :visible.sync="newDialog" width="40%">
+        <el-form :model="newCustomer" label-width="80px">
+            <el-form-item label="名称">
+                <el-input v-model="newCustomer.name"></el-input>
+            </el-form-item>
+            <el-form-item label="单位">
+                <el-input v-model="newCustomer.unit"></el-input>
+            </el-form-item>
+            <el-form-item label="所属区域">
+                <el-select v-model="newCustomer.areaIndex" placeholder="请选择区域">
+                    <el-option
+                            v-for="(item, index) in areas"
+                            :key="item.id"
+                            :label="item.name"
+                            :value="index"> </el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="行业">
+                <el-input v-model="newCustomer.industry"></el-input>
+            </el-form-item>
+            <el-form-item label="地区">
+                <el-input v-model="newCustomer.district"></el-input>
+            </el-form-item>
+            <el-form-item label="属性">
+                <el-input v-model="newCustomer.attribute"></el-input>
+            </el-form-item>
+            <el-form-item label="信用评级">
+                <el-input v-model="newCustomer.credit"></el-input>
+            </el-form-item>
+            <el-form-item label="联系电话">
+                <el-input v-model="newCustomer.phone"></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="newDialog = false">取 消</el-button>
+            <el-button @click="saveCustomer" type="success">提 交</el-button>
+        </span>
+    </el-dialog>
+
+    <el-drawer :visible.sync="drawer" direction="btt" size="60%" :with-header="false">
+        <el-tabs type="border-card" style="height: 100%; overflow-y: auto;">
+
+            <el-tab-pane label="客户关键人物" name="first">
+                <el-table :data="currentClientDetails.keyContacts || []" border>
+                    <el-table-column prop="name" label="姓名"></el-table-column>
+                    <el-table-column prop="gender" label="性别"></el-table-column>
+                    <el-table-column prop="post" label="职务"></el-table-column>
+                    <el-table-column prop="phone" label="联系电话"></el-table-column>
+                    <el-table-column prop="isPrimaryContact" label="主要联系人"></el-table-column>
+                </el-table>
+            </el-tab-pane>
+
+            <el-tab-pane label="项目机会" name="second">
+                <el-table :data="currentClientDetails.projectChances || []" border>
+                    <el-table-column prop="name" label="机会主题"></el-table-column>
+                    <el-table-column prop="projectName" label="项目名称"></el-table-column>
+                    <el-table-column prop="state" label="状态"></el-table-column>
+                    <el-table-column prop="remark" label="备注"></el-table-column>
+                </el-table>
+            </el-tab-pane>
+
+            <el-tab-pane label="合同信息" name="third">
+                <el-table :data="currentClientDetails.contracts || []" border>
+                    <el-table-column prop="name" label="合同名称"></el-table-column>
+                    <el-table-column prop="totalPrice" label="总金额"></el-table-column>
+                    <el-table-column prop="remark" label="备注"></el-table-column>
+                </el-table>
+            </el-tab-pane>
+
+            <el-tab-pane label="售后信息" name="fourth">
+                <el-table :data="currentClientDetails.afterSales || []" border>
+                    <el-table-column prop="name" label="售后服务"></el-table-column>
+                    <el-table-column label="负责员工">
+                        <template slot-scope="scope">{{ scope.row.staff ? scope.row.staff.name : '' }}</template>
+                    </el-table-column>
+                </el-table>
+            </el-tab-pane>
+
+            <el-tab-pane label="客户来访信息" name="fifth">
+                <el-table :data="currentClientDetails.clientVisitInfos || []" border>
+                    <el-table-column prop="visitTime" label="来访日期"></el-table-column>
+                    <el-table-column prop="visitForWhat" label="目的"></el-table-column>
+                    <el-table-column prop="state" label="状态"></el-table-column>
+                    <el-table-column label="接待人">
+                        <template slot-scope="scope">{{ scope.row.liaisonMan ? scope.row.liaisonMan.name : '' }}</template>
+                    </el-table-column>
+                </el-table>
+            </el-tab-pane>
+        </el-tabs>
+    </el-drawer>
+</div>
+
+<script>
+    new Vue({
+        el: '#customer',
+        data() {
+            return {
+                loading: false,
+                customers: [],
+                total: 0,
+                pageNumber: 1,
+                pageSize: 5,
+                findCondition: '',
+
+                areas: [], // 区域列表
+
+                newDialog: false,
+                dialogTitle: '',
+                newCustomer: {
+                    clientId: 0,
+                    name: '',
+                    unit: '',
+                    areaIndex: '', // 使用索引来绑定下拉框
+                    industry: '',
+                    district: '',
+                    attribute: '',
+                    credit: '',
+                    phone: ''
+                },
+
+                drawer: false,
+                currentClientDetails: {} // 当前选中的客户详情（包含那些列表）
+            };
+        },
+        created() {
+            this.loadAreas();
+            this.findAll(1);
+        },
+        methods: {
+            // 加载区域下拉框数据
+            loadAreas() {
+                axios.get('/salesArea/getAll')
+                    .then(res => {
+                        this.areas = res.data;
+                    })
+                    .catch(err => console.error("加载区域失败", err));
+            },
+
+            // 查询客户列表
+            findAll(page) {
+                this.loading = true;
+                this.pageNumber = page;
+
+                // 使用 params 传参，对应后端 @RequestParam
+                axios.get('/client/get', {
+                    params: {
+                        findCondition: this.findCondition,
+                        pageNumber: this.pageNumber - 1, // 后端可能从0开始
+                        pageSize: this.pageSize
+                    }
+                }).then(res => {
+                    this.customers = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                }).catch(err => {
+                    console.error("查询客户失败", err);
+                    this.loading = false;
+                });
+            },
+
+            // 打开新增对话框
+            openAddDialog() {
+                this.dialogTitle = '新增客户';
+                this.newCustomer = {
+                    clientId: 0,
+                    name: '',
+                    unit: '',
+                    areaIndex: '',
+                    industry: '',
+                    district: '',
+                    attribute: '',
+                    credit: '',
+                    phone: ''
+                };
+                this.newDialog = true;
+            },
+
+            // 打开编辑对话框
+            openEditDialog(row) {
+                this.dialogTitle = '编辑客户';
+                // 深拷贝数据
+                this.newCustomer = JSON.parse(JSON.stringify(row));
+
+                // 处理区域回显：找到 row.area.id 在 this.areas 中的索引
+                if (row.area) {
+                    let index = this.areas.findIndex(a => a.id === row.area.id);
+                    this.newCustomer.areaIndex = index >= 0 ? index : '';
+                } else {
+                    this.newCustomer.areaIndex = '';
+                }
+
+                this.newDialog = true;
+            },
+
+            // 保存客户 (新增或修改)
+            saveCustomer() {
+                // 构造提交给后端的对象
+                let submitData = {
+                    clientId: this.newCustomer.clientId,
+                    name: this.newCustomer.name,
+                    unit: this.newCustomer.unit,
+                    industry: this.newCustomer.industry,
+                    district: this.newCustomer.district,
+                    attribute: this.newCustomer.attribute,
+                    credit: this.newCustomer.credit,
+                    phone: this.newCustomer.phone,
+                    // 通过索引获取 Area 对象
+                    area: this.areas[this.newCustomer.areaIndex]
+                };
+
+                axios.post('/client/save', submitData)
+                    .then(res => {
+                        this.$message.success('操作成功');
+                        this.newDialog = false;
+                        this.findAll(this.pageNumber); // 刷新当前页
+                    })
+                    .catch(err => {
+                        this.$message.error('保存失败');
+                        console.error(err);
+                    });
+            },
+
+            // 删除客户
+            del(clientId) {
+                this.$confirm('确认删除该客户吗?', '提示', { type: 'warning' }).then(() => {
+                    // 假设后端接收 JSON 格式的 ID
+                    axios.post('/client/delete', clientId, {
+                        headers: { 'Content-Type': 'application/json' }
+                    }).then(res => {
+                        this.$message.success('删除成功');
+                        this.findAll(1); // 删除后回到第一页
+                    }).catch(err => {
+                        this.$message.error('删除失败');
+                    });
+                });
+            },
+
+            // 打开详情抽屉
+            openDrawer(row) {
+                // 由于客户列表接口可能没有返回详细的 List (如 contracts, etc.)
+                // 这里最好是直接使用 row 数据，如果数据不全，你可能需要单独发请求查详情
+                // 假设 row 里已经包含了所有级联数据 (EAGER loading)
+                this.currentClientDetails = row;
+                this.drawer = true;
+            }
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>用户注册与管理</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 20px; background-color: #fff; }
+        .el-table { margin-top: 10px; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-tabs v-model="activeName" @tab-click="handleClick" type="card">
+
+        <el-tab-pane label="新用户注册审批" name="pending">
+            <span slot="label">
+                <i class="el-icon-bell"></i> 新用户审批
+                <el-badge :value="pendingList.length" class="item" v-if="pendingList.length>0" type="danger"></el-badge>
+            </span>
+
+            <el-alert title="以下是申请注册的新用户，请核实身份后操作" type="info" show-icon :closable="false"></el-alert>
+
+            <el-table :data="pendingList" border stripe style="width: 100%">
+                <el-table-column prop="username" label="申请账号" width="150"></el-table-column>
+                <el-table-column prop="name" label="真实姓名" width="150"></el-table-column>
+                <el-table-column prop="sex" label="性别" width="80"></el-table-column>
+                <el-table-column prop="phone" label="联系电话"></el-table-column>
+                <el-table-column prop="lastUpdateTime" label="申请时间"></el-table-column>
+                <el-table-column label="操作" width="200">
+                    <template slot-scope="scope">
+                        <el-button size="mini" type="success" @click="approve(scope.row.id)">通过</el-button>
+                        <el-button size="mini" type="danger" @click="reject(scope.row.id)">拒绝</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane label="正式账号管理" name="all">
+            <span slot="label"><i class="el-icon-user"></i> 正式账号管理</span>
+
+            <div style="margin-bottom: 15px;">
+                <el-input v-model="searchKey" placeholder="输入姓名搜索" style="width: 200px;" size="small" clearable @clear="loadAll"></el-input>
+                <el-button type="primary" size="small" icon="el-icon-search" @click="loadAll">搜索</el-button>
+            </div>
+
+            <el-table :data="userList" border style="width: 100%" height="500">
+                <el-table-column prop="id" label="ID" width="60"></el-table-column>
+                <el-table-column prop="username" label="账号" width="150"></el-table-column>
+                <el-table-column prop="name" label="姓名" width="120"></el-table-column>
+                <el-table-column prop="department" label="部门" width="120"></el-table-column>
+                <el-table-column prop="post" label="职位" width="120">
+                    <template slot-scope="scope">
+                        <el-tag :type="scope.row.post === '管理员' ? 'danger' : 'success'" size="mini">{{ scope.row.post }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="phone" label="电话"></el-table-column>
+                <el-table-column label="管理操作" width="250">
+                    <template slot-scope="scope">
+                        <el-button size="mini" type="warning" icon="el-icon-key" @click="resetPwd(scope.row.id)">重置密码</el-button>
+                        <el-button size="mini" type="danger" icon="el-icon-delete" @click="delUser(scope.row.id)" :disabled="scope.row.post==='管理员'">删除</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </el-tab-pane>
+    </el-tabs>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                activeName: 'pending',
+                pendingList: [],
+                userList: [],
+                searchKey: ''
+            }
+        },
+        mounted() {
+            this.loadPending();
+            this.loadAll();
+        },
+        methods: {
+            handleClick(tab, event) {
+                if(tab.name === 'pending') this.loadPending();
+                if(tab.name === 'all') this.loadAll();
+            },
+            // 加载待审核列表
+            loadPending() {
+                axios.get('/staff/getPending').then(res => {
+                    this.pendingList = res.data;
+                });
+            },
+            // 加载所有正式员工 (简单复用 /staff/get 接口搜索，或者 /staff/getAll)
+            loadAll() {
+                // 如果有搜索词，调用搜索接口
+                if(this.searchKey) {
+                    // 注意：这里复用了之前的分页接口，只取第一页
+                    axios.get('/staff/get', {
+                        params: { findCondition: this.searchKey, pageNumber: 0, pageSize: 100 }
+                    }).then(res => {
+                        this.userList = res.data.content;
+                    });
+                } else {
+                    // 没有搜索词，获取全部
+                    axios.get('/staff/getAll').then(res => {
+                        // 过滤掉待审核的(state=0)和自己(可选)
+                        this.userList = res.data.filter(u => u.state === 1);
+                    });
+                }
+            },
+            // 通过审核
+            approve(id) {
+                this.$confirm('确认通过该用户的注册申请?', '提示', { confirmButtonText: '通过', type: 'success' })
+                    .then(() => {
+                        axios.post('/staff/approve', id, { headers: { 'Content-Type': 'application/json' } })
+                            .then(res => {
+                                if(res.data === 'ok') {
+                                    this.$message.success('已通过，密码重置为 123456');
+                                    this.loadPending();
+                                    this.loadAll();
+                                } else {
+                                    this.$message.error(res.data);
+                                }
+                            });
+                    });
+            },
+            // 拒绝申请
+            reject(id) {
+                this.$confirm('确认拒绝该申请? 数据将被删除。', '提示', { confirmButtonText: '拒绝', type: 'warning' })
+                    .then(() => {
+                        axios.post('/staff/reject', id, { headers: { 'Content-Type': 'application/json' } })
+                            .then(res => {
+                                if(res.data === 'ok') {
+                                    this.$message.success('已拒绝并删除');
+                                    this.loadPending();
+                                } else {
+                                    this.$message.error(res.data);
+                                }
+                            });
+                    });
+            },
+            // 重置密码
+            resetPwd(id) {
+                this.$confirm('确认将该用户密码重置为 123456 吗?', '警告', { type: 'warning' })
+                    .then(() => {
+                        axios.post('/staff/resetPwd', id, { headers: { 'Content-Type': 'application/json' } })
+                            .then(res => {
+                                if(res.data === 'ok') {
+                                    this.$message.success('重置成功');
+                                } else {
+                                    this.$message.error(res.data);
+                                }
+                            });
+                    });
+            },
+            // 删除用户
+            delUser(id) {
+                this.$confirm('此操作将永久删除该用户, 是否继续?', '严重警告', { type: 'error' })
+                    .then(() => {
+                        axios.post('/staff/delete', id, { headers: { 'Content-Type': 'application/json' } })
+                            .then(res => {
+                                this.$message.success('删除成功');
+                                this.loadAll();
+                            });
+                    });
+            }
+        }
+    })
+</script>
+</body>
+</html>

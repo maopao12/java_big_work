@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>我的来访记录</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>body { margin: 10px; background-color: #fff; }</style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <div style="margin-bottom: 15px;">
+            <span style="font-weight: bold; font-size: 16px; margin-right: 20px;">我的来访记录</span>
+            <el-input v-model="searchKey" placeholder="客户名称" style="width: 200px;" size="small" clearable @clear="loadData"></el-input>
+            <el-button type="primary" size="small" icon="el-icon-search" @click="loadData">查询</el-button>
+            <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增预约</el-button>
+        </div>
+
+        <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+            <el-table-column prop="client.name" label="客户名称"></el-table-column>
+            <el-table-column prop="visitTime" label="来访日期" width="120"></el-table-column>
+            <el-table-column prop="visitForWhat" label="目的"></el-table-column>
+            <el-table-column label="状态" width="150" align="center">
+                <template slot-scope="scope">
+                    <el-tag v-if="scope.row.state === '待审核'" type="danger">审核中</el-tag>
+                    <el-tag v-else-if="scope.row.state === '预约'" type="primary">预约中</el-tag>
+                    <el-tag v-else-if="scope.row.state === '进行中'" type="warning">进行中</el-tag>
+                    <el-tag v-else type="success">已完成</el-tag>
+
+                    <div v-if="scope.row.auditState" style="font-size: 12px; color: #E6A23C; margin-top: 5px;">
+                        <i class="el-icon-loading"></i> 申请变更为: {{scope.row.auditState}}
+                    </div>
+                </template>
+            </el-table-column>
+            <el-table-column label="操作" width="180" align="center">
+                <template slot-scope="scope">
+                    <el-button v-if="scope.row.state === '预约' && !scope.row.auditState"
+                               size="mini" type="primary" @click="applyNext(scope.row)">开始接待 <i class="el-icon-arrow-right"></i></el-button>
+
+                    <el-button v-if="scope.row.state === '进行中' && !scope.row.auditState"
+                               size="mini" type="success" @click="applyNext(scope.row)">完成接待 <i class="el-icon-check"></i></el-button>
+
+                    <span v-if="scope.row.auditState" style="color: #999; font-size: 12px;">等待审核...</span>
+                </template>
+            </el-table-column>
+        </el-table>
+
+        <el-pagination @current-change="handlePageChange" :current-page="pi" :page-size="ps" layout="total, prev, pager, next, jumper" :total="total" style="margin-top: 15px; text-align: center;"></el-pagination>
+    </el-card>
+
+    <el-dialog title="新增来访预约" :visible.sync="dialogVisible" width="50%">
+        <el-alert title="提交后需管理员审核通过才能生效" type="warning" :closable="false" style="margin-bottom:15px;"></el-alert>
+        <el-form :model="form" label-width="100px">
+            <el-form-item label="客户名称">
+                <el-select v-model="selectedClientIndex" filterable placeholder="请选择客户" style="width: 100%;">
+                    <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="index"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="来访时间">
+                <el-date-picker v-model="form.visitTime" type="date" value-format="yyyy-MM-dd" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="来访目的">
+                <el-input v-model="form.visitForWhat"></el-input>
+            </el-form-item>
+            <el-form-item label="备注">
+                <el-input type="textarea" v-model="form.remark"></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer">
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="save">提交申请</el-button>
+        </span>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                tableData: [], total: 0, pi: 1, ps: 8, searchKey: '',
+                dialogVisible: false,
+                form: {},
+                clientList: [], selectedClientIndex: null
+            }
+        },
+        mounted() {
+            this.loadData();
+            this.loadOptions();
+        },
+        methods: {
+            loadData() {
+                this.loading = true;
+                axios.get('/clientVisit/get', {
+                    params: { findCondition: this.searchKey, pageNumber: this.pi - 1, pageSize: this.ps, type: 'my' }
+                }).then(res => {
+                    this.tableData = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                });
+            },
+            loadOptions() {
+                axios.post('/client/getAll').then(res => this.clientList = res.data);
+            },
+            handleAdd() {
+                this.form = { id: 0, visitTime: '', visitForWhat: '', remark: '' };
+                this.selectedClientIndex = null;
+                this.dialogVisible = true;
+            },
+            save() {
+                if(this.selectedClientIndex === null) return this.$message.warning("请选择客户");
+                this.form.client = this.clientList[this.selectedClientIndex];
+
+                axios.post('/clientVisit/save', this.form).then(res => {
+                    this.$message.success(res.data);
+                    this.dialogVisible = false;
+                    this.loadData();
+                });
+            },
+            applyNext(row) {
+                let nextState = row.state === '预约' ? '进行中' : '完成';
+                this.$confirm(`确认申请将状态变更为【${nextState}】吗?`, '推进状态', {type:'info'}).then(() => {
+                    axios.post('/clientVisit/applyNext', row.id, {headers:{'Content-Type':'application/json'}})
+                        .then(res => {
+                            if(res.data === 'ok') {
+                                this.$message.success("申请已提交，等待审核");
+                                this.loadData();
+                            } else {
+                                this.$message.error(res.data);
+                            }
+                        });
+                });
+            },
+            handlePageChange(val) { this.pi = val; this.loadData(); }
+        }
+    })
+</script>
+</body>
+</html>

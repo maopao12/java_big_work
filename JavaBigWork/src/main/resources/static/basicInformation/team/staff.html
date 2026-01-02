@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+    <link rel="stylesheet" href="../../lib/index.css">
+    <script src="../../lib/vue.js"></script>
+    <script src="../../lib/index.js"></script>
+    <script src="../../lib/axios.js"></script>
+    <script src="../../lib/jquery.js"></script>
+
+    <link rel="stylesheet" href="staff.css">
+</head>
+<body>
+<div id="staff">
+    <div class="dialogs">
+        <el-dialog
+                width="30%"
+                :visible.sync="newDialog"
+                :title="newTit">
+            <el-form
+                    label-position="right"
+                    label-width="120px">
+                <el-form-item
+                        label="名称">
+                    <el-input v-model="newStaff.name" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="性别">
+                    <el-input v-model="newStaff.sex" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="所属片区">
+                    <el-select v-model="newStaff.area.id" placeholder="请选择">
+                        <el-option
+                                v-for="item in areas"
+                                :key="item.id"
+                                :label="item.name"
+                                :value="item.id">
+                        </el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item
+                        label="生日">
+                    <el-date-picker
+                            type="date" placeholder="请选择"
+                            v-model="newStaff.birthday">
+                    </el-date-picker>
+                </el-form-item>
+                <el-form-item
+                        label="职务">
+                    <el-input v-model="newStaff.post" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="电话">
+                    <el-input v-model="newStaff.phone" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="上级编号">
+                    <el-input v-model="newStaff.superior.id" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="备注">
+                    <el-input v-model="newStaff.remark" ></el-input>
+                </el-form-item>
+            </el-form>
+            <div style="text-align: right">
+                <el-button @click="add_upt(newStaff);makeUnNew()" type="success">提交</el-button>
+            </div>
+        </el-dialog>
+    </div>
+    <el-row style="line-height: 100px">
+        <el-col :offset="1" :span="4">
+            <el-button @click="makeNew(0)" type="success">新增</el-button>
+        </el-col>
+        <el-col :offset="12" :span="4">
+            <el-input v-model="findCondition"></el-input>
+        </el-col>
+        <el-col :span="3">
+            <el-button @click="fin(1)" type="warning">查询</el-button>
+        </el-col>
+    </el-row>
+    <el-table
+            :data="staffs">
+        <el-table-column
+                width="180"
+                prop="id"
+                label="编号">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="name"
+                label="名称">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="sex"
+                label="性别">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="superior.name"
+                label="上级">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="生日">
+            <template slot-scope="scope">
+                <el-date-picker
+                        style="width: 130px"
+                        disabled="true"
+                        type="date"
+                        size="mini"
+                        v-model="scope.row.birthday">
+                </el-date-picker>
+            </template>
+        </el-table-column>
+        <el-table-column
+                prop="area.name"
+                label="所属片区">
+        </el-table-column>
+        <el-table-column
+                prop="post"
+                label="职务">
+        </el-table-column>
+        <el-table-column
+                prop="phone"
+                label="电话">
+        </el-table-column>
+        <el-table-column
+                prop="remark"
+                label="备注">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="操作"
+                fixed="right">
+            <template slot-scope="scope">
+                <el-button @click="makeNew(scope.row)" type="primary" size="mini">编辑</el-button>
+                <el-button @click="del(scope.row.id)" type="danger" size="mini">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+    <el-pagination
+            layout="prev, pager, next, total"
+            page-size="5"
+            @current-change="fin"
+            :total="tot">
+    </el-pagination>
+</div>
+
+<script>
+    let vm = new Vue({
+        el: '#staff',
+        data: {
+            newDialog: false,
+            staffs: [],
+            newStaff: {superior: {id: null}, area: {id: null, name: null}},
+            tot: 0,
+            findCondition: null,
+            newTit: null,
+            superiorDepartments: [
+                {name: '成套处'},
+                {name: '外贸处'},
+                {name: '销售处'}
+            ],
+            areas: [],
+        },
+        created() {
+            $.ajax({
+                url: 'http://localhost:8080/salesArea/getAll',
+                type: 'GET',
+                success(result) {
+                    vm.areas = result
+                },
+                error() {
+                    console.log('get area error')
+                }
+            })
+            data = {
+                findCondition: null,
+                pageNumber: 0,
+                pageSize: 5,
+            }
+            $.ajax({
+                url: 'http://localhost:8080/staff/get',
+                type: 'GET',
+                data: data,
+                success(result) {
+                    arr = result.content;
+                    for (var i = 0; i < arr.length; i++) {
+                        vm.staffs.push(arr[i])
+                    }
+                    vm.tot = result.totalElements
+                },
+                error() {
+                    console.log('init staff error')
+                }
+            })
+        },
+        methods: {
+            makeNew(opt) {
+                this.newDialog = true
+                if (opt === 0) {
+                    this.newTit = '新增'
+                    this.newStaff = {
+                        name: null,
+                        superior: {id: null},
+                        area: {name: null, id: null}
+                    }
+                }
+                else {
+                    this.newTit = '编辑'
+                    this.newStaff = opt
+                    this.newStaff.superior.id
+                    this.newStaff.area.id
+                }
+            },
+            makeUnNew() {
+                this.newDialog = false
+            },
+            add_upt(staff) {
+                $.ajax({
+                    url: 'http://localhost:8080/staff/save',
+                    type: 'POST',
+                    data: JSON.stringify(staff),
+                    contentType: "application/json",
+                    success(result) {
+                        vm.$message({
+                            message: '操作成功',
+                            type: 'success'
+                        });
+                        console.log(staff)
+                    },
+                    error() {
+                        console.log('add or upt error')
+                    }
+                })
+            },
+            fin(pageNumber) {
+                this.staffs = []
+                data= {
+                    findCondition: vm.findCondition,
+                    pageNumber: pageNumber - 1,
+                    pageSize: 5,
+                }
+                $.ajax({
+                    url: 'http://localhost:8080/staff/get',
+                    type: 'GET',
+                    data: data,
+                    success(result) {
+                        arr = result.content;
+                        for (var i = 0; i < arr.length; i++) {
+                            vm.staffs.push(arr[i])
+                        }
+                        vm.tot = result.totalElements
+                    },
+                    error() {
+                        console.log('find staff error')
+                    }
+                })
+            },
+            del(id) {
+                this.$alert('确认删除', {
+                    confirmButtonText: '确定',
+                    callback: action => {
+                        $.ajax({
+                            url: 'http://localhost:8080/staff/delete',
+                            type: 'POST',
+                            data: JSON.stringify(id),
+                            contentType: 'application/json',
+                            success(result) {
+                                vm.$message({
+                                    type: 'error',
+                                    message: '删除成功'
+                                })
+                            },
+                            error() {
+                                console.log('delete staff error')
+                            }
+                        })
+                    }
+                });
+            }
+        }
+    })
+</script>
+</body>
+</html>

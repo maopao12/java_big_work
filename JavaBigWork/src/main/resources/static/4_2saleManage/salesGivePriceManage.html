@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>销售报价管理</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <div style="margin-bottom: 15px;">
+            <el-input v-model="equipmentName" placeholder="产品名称" style="width: 200px;" size="small" clearable></el-input>
+            <el-input v-model="clientName" placeholder="客户名称" style="width: 200px;" size="small" clearable></el-input>
+            <el-button type="primary" size="small" icon="el-icon-search" @click="find">查询</el-button>
+            <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增报价</el-button>
+        </div>
+
+        <el-table :data="PageData.content" border stripe style="width: 100%" v-loading="loading">
+            <el-table-column label="ID" prop="id" width="60"></el-table-column>
+            <el-table-column label="产品名称" prop="equipment.name"></el-table-column>
+            <el-table-column label="产品类型" prop="equipment.type"></el-table-column>
+            <el-table-column label="报价人" prop="client.name"></el-table-column>
+            <el-table-column label="报价金额" prop="price"></el-table-column>
+            <el-table-column label="日期" prop="time">
+                <template slot-scope="scope">
+                    {{ scope.row.time ? scope.row.time.substring(0,10) : '' }}
+                </template>
+            </el-table-column>
+            <el-table-column label="备注" prop="remark"></el-table-column>
+            <el-table-column label="操作" width="150" align="center">
+                <template slot-scope="scope">
+                    <el-button size="mini" type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+                </template>
+            </el-table-column>
+        </el-table>
+
+        <el-pagination
+                @current-change="changeNowPage"
+                :current-page="pi"
+                :page-size="parseInt(ps)"
+                layout="total, prev, pager, next, jumper"
+                :total="PageData.totalElements"
+                style="margin-top: 15px; text-align: center;">
+        </el-pagination>
+    </el-card>
+
+    <el-dialog title="新增报价" :visible.sync="addVisible" width="40%">
+        <el-form :model="givePriceForm" label-width="100px">
+            <el-form-item label="选择产品">
+                <el-select v-model="givePriceForm.equipmentIndex" placeholder="请选择产品" style="width: 100%;">
+                    <el-option v-for="(item, index) in equipmentData" :key="index" :label="item.name + ' (' + item.model + ')'" :value="index">
+                    </el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="选择客户">
+                <el-select v-model="givePriceForm.clientIndex" placeholder="请选择客户" style="width: 100%;">
+                    <el-option v-for="(item, index) in clientData" :key="index" :label="item.name" :value="index">
+                    </el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="报价金额">
+                <el-input v-model="givePriceForm.price" type="number"></el-input>
+            </el-form-item>
+            <el-form-item label="日期">
+                <el-date-picker v-model="givePriceForm.time" type="date" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="备注">
+                <el-input type="textarea" v-model="givePriceForm.remark"></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="addVisible = false">取 消</el-button>
+            <el-button type="primary" @click="save">确 定</el-button>
+        </span>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                PageData: { content: [], totalElements: 0 },
+                pi: 1, ps: 8,
+                equipmentName: '',
+                clientName: '',
+                addVisible: false,
+
+                // 列表数据源
+                equipmentData: [],
+                clientData: [],
+
+                // 表单对象
+                givePriceForm: {
+                    id: 0,
+                    equipmentIndex: null, // 存选中的下标
+                    clientIndex: null,    // 存选中的下标
+                    price: '',
+                    time: new Date(),
+                    remark: ''
+                }
+            }
+        },
+        mounted() {
+            this.find();
+            // 【关键】页面加载时，获取下拉框所需的选项数据
+            this.loadOptions();
+        },
+        methods: {
+            // 加载产品和客户列表
+            loadOptions() {
+                // 1. 获取所有产品
+                axios.get("/equipment/getAll").then(res => {
+                    this.equipmentData = res.data;
+                });
+                // 2. 获取所有客户 (注意：ClientController使用的是 post /getAll)
+                axios.post("/client/getAll").then(res => {
+                    this.clientData = res.data;
+                });
+            },
+
+            find() {
+                this.loading = true;
+                let params = new URLSearchParams();
+                params.append('pi', this.pi);
+                params.append('ps', this.ps);
+                params.append('equipmentName', this.equipmentName);
+                params.append('clientName', this.clientName);
+
+                axios.post("/findPageGivePriceByKey", params).then(res => {
+                    this.PageData = res.data;
+                    this.loading = false;
+                });
+            },
+            changeNowPage(p) {
+                this.pi = p;
+                this.find();
+            },
+            handleAdd() {
+                this.givePriceForm = { id: 0, equipmentIndex: null, clientIndex: null, price: '', time: new Date(), remark: '' };
+                this.addVisible = true;
+                // 打开窗口时确保数据是最新的
+                this.loadOptions();
+            },
+            handleDelete(id) {
+                this.$confirm('确认删除?', '提示', { type: 'warning' }).then(() => {
+                    let params = new URLSearchParams();
+                    params.append('id', id);
+                    axios.post("/deleteGivePrice", params).then(response => {
+                        if (response.data == 'ok') {
+                            this.$message.success("删除成功");
+                            this.find();
+                        } else {
+                            this.$message.warning("删除失败：" + response.data);
+                        }
+                    });
+                });
+            },
+            save() {
+                // 校验
+                if (this.givePriceForm.equipmentIndex === null) return this.$message.warning("请选择产品");
+                if (this.givePriceForm.clientIndex === null) return this.$message.warning("请选择客户");
+
+                // 构造保存对象
+                let saveForm = {
+                    id: this.givePriceForm.id,
+                    price: this.givePriceForm.price,
+                    time: this.givePriceForm.time,
+                    remark: this.givePriceForm.remark,
+                    // 通过下标从数组中取出完整的对象
+                    client: this.clientData[this.givePriceForm.clientIndex],
+                    equipment: this.equipmentData[this.givePriceForm.equipmentIndex]
+                };
+
+                axios.post("/saveGivePrice", saveForm, {
+                    headers: { 'Content-Type': 'application/json' }
+                }).then(response => {
+                    if (response.data == "新增成功" || response.data == "修改成功") {
+                        this.$message.success(response.data);
+                        this.addVisible = false;
+                        this.find();
+                    } else {
+                        this.$message.warning("保存失败：" + response.data);
+                    }
+                });
+            }
+        }
+    });
+</script>
+</body>
+</html>

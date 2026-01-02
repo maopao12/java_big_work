@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>投标管理</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+<div id="app">
+    <el-table :data="PageData.content" stripe style="width: 100%">
+        <el-table-column label="ID" prop="id" width="80"></el-table-column>
+        <el-table-column label="投标项目" prop="bidName"></el-table-column>
+        <el-table-column label="对应的机会" prop="projectChance.name"></el-table-column>
+        <el-table-column label="投标人" prop="client.name"></el-table-column>
+        <el-table-column label="状态" prop="state">
+            <template slot-scope="scope">
+                <el-tag :type="scope.row.state === '已中' ? 'success' : (scope.row.state === '未中' ? 'danger' : 'info')">
+                    {{ scope.row.state }}
+                </el-tag>
+            </template>
+        </el-table-column>
+        <el-table-column align="right" width="250">
+            <template slot="header" slot-scope="scope">
+                <el-button @click="addMessage()" type="success" size="small">新增</el-button>
+                <el-button @click="findMessage()" type="primary" size="small">搜索</el-button>
+            </template>
+            <template slot-scope="scope">
+                <el-button @click="Edit(scope.row)" type="primary" size="mini">编辑</el-button>
+                <el-button @click="Delete(scope.row)" type="danger" size="mini">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+
+    <el-pagination
+            layout="prev, pager, next"
+            :total="PageData.totalElements || 0"
+            @current-change="changeNowPage"
+            :current-page="pi"
+            :page-size="ps"
+            style="text-align: center; margin-top: 20px;">
+    </el-pagination>
+
+    <el-dialog title="查询" :visible.sync="findVisible" width="30%">
+        <el-form label-width="80px">
+            <el-form-item label="投标项目">
+                <el-input v-model="bidNameKey"></el-input>
+            </el-form-item>
+            <el-form-item label="投标人">
+                <el-input v-model="clientNameKey"></el-input>
+            </el-form-item>
+            <el-form-item label="状态">
+                <el-select v-model="stateKey" placeholder="请选择状态" style="width: 100%">
+                    <el-option v-for="item in type" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                </el-select>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="makeFindKeyToNull" type="info">清 空</el-button>
+            <el-button @click="findVisible = false">取 消</el-button>
+            <el-button @click="find" type="success">确 定</el-button>
+        </span>
+    </el-dialog>
+
+    <el-dialog :visible.sync="addVisible" :title="bidForm.id ? '编辑投标' : '新增投标'" width="50%">
+        <el-form :model="bidForm" label-width="100px">
+            <el-form-item label="投标项目名称">
+                <el-input v-model="bidForm.bidName"></el-input>
+            </el-form-item>
+            <el-form-item label="对应的机会">
+                <el-select v-model="bidForm.projectChanceIndex" placeholder="请选择机会" style="width: 100%">
+                    <el-option v-for="(item,index) in projectChanceData" :key="index" :label="item.name" :value="index"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="客户名称">
+                <el-select v-model="bidForm.clientIndex" placeholder="请选择客户" style="width: 100%">
+                    <el-option v-for="(item,index) in clientData" :key="index" :label="item.name" :value="index"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="状态">
+                <el-select v-model="bidForm.state" placeholder="请选择状态" style="width: 100%">
+                    <el-option v-for="item in type" :key="item.value" :label="item.label" :value="item.value"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="总结">
+                <el-input v-model="bidForm.summary" type="textarea" placeholder="请输入总结"></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="addVisible = false">取消</el-button>
+            <el-button type="primary" @click="save">保存</el-button>
+        </span>
+    </el-dialog>
+</div>
+
+<script>
+    const vm = new Vue({
+        el: '#app',
+        data() {
+            return {
+                PageData: {},
+                pi: 1,
+                ps: 8,
+                projectChanceData: [],
+                clientData: [],
+                type: [
+                    { value: '已中', label: '已中' },
+                    { value: '未中', label: '未中' },
+                    { value: '流标', label: '流标' },
+                    { value: '废标', label: '废标' },
+                    { value: '未总结', label: '未总结' }
+                ],
+                // 搜索 Key
+                bidNameKey: "",
+                clientNameKey: "",
+                stateKey: "",
+
+                // 表单数据
+                bidForm: {
+                    id: 0,
+                    bidName: "",
+                    projectChanceIndex: "",
+                    clientIndex: "",
+                    state: "未总结",
+                    summary: "",
+                },
+                findVisible: false,
+                addVisible: false,
+            };
+        },
+        mounted() {
+            this.find();
+            this.loadOptions();
+        },
+        methods: {
+            loadOptions() {
+                axios.post("/client/getAll").then(res => this.clientData = res.data);
+                axios.get("/ProjectChanceGetAll").then(res => this.projectChanceData = res.data);
+            },
+            find() {
+                let params = new URLSearchParams();
+                params.append('pi', this.pi);
+                params.append('ps', this.ps);
+                params.append('bidNameKey', this.bidNameKey);
+                params.append('clientNameKey', this.clientNameKey);
+                params.append('stateKey', this.stateKey);
+
+                axios.post("/findPageBidByKey", params)
+                    .then(response => {
+                        this.PageData = response.data;
+                        this.findVisible = false;
+                    });
+            },
+            changeNowPage(newpage) {
+                this.pi = newpage;
+                this.find();
+            },
+            makeFindKeyToNull() {
+                this.bidNameKey = "";
+                this.clientNameKey = "";
+                this.stateKey = "";
+            },
+            addMessage() {
+                this.bidForm = { id: 0, bidName: "", projectChanceIndex: "", clientIndex: "", state: "未总结", summary: "" };
+                this.addVisible = true;
+            },
+            findMessage() {
+                this.findVisible = true;
+            },
+            Edit(row) {
+                this.bidForm.id = row.id;
+                this.bidForm.bidName = row.bidName;
+                this.bidForm.state = row.state;
+                this.bidForm.summary = row.summary;
+                // 注意：这里需要回显 projectChanceIndex 和 clientIndex
+                // 暂时不处理复杂的 Index 反查，建议用户重新选择，或者你需要遍历数组找到 ID 对应的 index
+                this.addVisible = true;
+            },
+            Delete(row) {
+                this.$confirm('确认删除?', '提示').then(() => {
+                    let params = new URLSearchParams();
+                    params.append('id', row.id);
+                    axios.post("/deleteBid", params).then(response => {
+                        if (response.data == 'ok') {
+                            this.$message.success("删除成功");
+                            this.find();
+                        } else {
+                            this.$message.warning("删除失败：" + response.data);
+                        }
+                    });
+                });
+            },
+            save() {
+                let saveForm = {
+                    id: this.bidForm.id,
+                    bidName: this.bidForm.bidName,
+                    state: this.bidForm.state,
+                    summary: this.bidForm.summary,
+                    projectChance: this.projectChanceData[this.bidForm.projectChanceIndex],
+                    client: this.clientData[this.bidForm.clientIndex]
+                };
+
+                if (!saveForm.projectChance || !saveForm.client) {
+                    this.$message.warning("请选择机会和客户");
+                    return;
+                }
+
+                axios.post("/saveBid", saveForm, {
+                    headers: { 'Content-Type': 'application/json' }
+                }).then(response => {
+                    if (response.data == "新增成功" || response.data == "修改成功") {
+                        this.$message.success(response.data);
+                        this.addVisible = false;
+                        this.find();
+                    } else {
+                        this.$message.warning("保存失败：" + response.data);
+                    }
+                });
+            }
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>营销及服务管理系统 - 登录</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <style>
+        /* --- 1. 动态渐变背景动画 --- */
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* --- 2. 磨砂玻璃质感卡片 --- */
+        .login-card {
+            width: 400px;
+            padding: 40px;
+            background: rgba(255, 255, 255, 0.85); /* 半透明白 */
+            backdrop-filter: blur(10px); /* 磨砂效果 */
+            border-radius: 15px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            text-align: center;
+        }
+
+        .login-title {
+            font-size: 26px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 30px;
+        }
+
+        /* 链接样式 */
+        .action-links {
+            margin-top: 15px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+        .link-text {
+            color: #409EFF;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .link-text:hover {
+            text-decoration: underline;
+        }
+        .admin-link {
+            color: #909399; /* 管理员链接颜色淡一点 */
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div class="login-card">
+        <div class="login-title">普通员工登录</div>
+
+        <el-form :model="staffForm" status-icon ref="staffForm" @submit.native.prevent>
+            <el-form-item>
+                <el-input prefix-icon="el-icon-user" v-model="staffForm.username" placeholder="请输入员工账号"></el-input>
+            </el-form-item>
+            <el-form-item>
+                <el-input prefix-icon="el-icon-lock" v-model="staffForm.password" type="password" placeholder="请输入密码" show-password></el-input>
+            </el-form-item>
+            <el-form-item>
+                <el-button type="primary" style="width: 100%; font-size: 16px;" @click="handleLogin('staff')" :loading="loading">
+                    登 录
+                </el-button>
+            </el-form-item>
+        </el-form>
+
+        <div class="action-links">
+            <span class="link-text" @click="showRegister = true">注册新账号</span>
+            <span class="link-text admin-link" @click="showAdminLogin = true">管理员登录</span>
+        </div>
+    </div>
+
+    <el-dialog title="管理员登录" :visible.sync="showAdminLogin" width="30%" center>
+        <el-form :model="adminForm">
+            <el-form-item label="管理员账号">
+                <el-input v-model="adminForm.username" prefix-icon="el-icon-s-custom" placeholder="admin"></el-input>
+            </el-form-item>
+            <el-form-item label="管理员密码">
+                <el-input v-model="adminForm.password" type="password" prefix-icon="el-icon-key" show-password></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="showAdminLogin = false">取 消</el-button>
+            <el-button type="primary" @click="handleLogin('admin')" :loading="loading">管理员登录</el-button>
+        </span>
+    </el-dialog>
+
+    <el-dialog title="员工注册申请" :visible.sync="showRegister" width="30%">
+        <el-form :model="regForm" label-width="80px">
+            <el-form-item label="账号">
+                <el-input v-model="regForm.username" placeholder="用于登录的用户名"></el-input>
+            </el-form-item>
+            <el-form-item label="姓名">
+                <el-input v-model="regForm.name" placeholder="真实姓名"></el-input>
+            </el-form-item>
+            <el-form-item label="性别">
+                <el-radio-group v-model="regForm.sex">
+                    <el-radio label="男"></el-radio>
+                    <el-radio label="女"></el-radio>
+                </el-radio-group>
+            </el-form-item>
+            <el-form-item label="生日">
+                <el-date-picker v-model="regForm.birthday" type="date" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="电话">
+                <el-input v-model="regForm.phone"></el-input>
+            </el-form-item>
+        </el-form>
+        <div slot="footer" class="dialog-footer">
+            <el-button @click="showRegister = false">取 消</el-button>
+            <el-button type="primary" @click="handleRegister">提 交</el-button>
+        </div>
+    </el-dialog>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+<script src="https://unpkg.com/element-ui/lib/index.js"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                showRegister: false,
+                showAdminLogin: false, // 控制管理员弹窗
+
+                // 普通员工表单
+                staffForm: {
+                    username: '',
+                    password: ''
+                },
+                // 管理员表单
+                adminForm: {
+                    username: '',
+                    password: ''
+                },
+                // 注册表单
+                regForm: {
+                    username: '',
+                    name: '',
+                    sex: '男',
+                    birthday: '',
+                    phone: ''
+                }
+            }
+        },
+        methods: {
+            // 通用登录方法，type 为 'staff' 或 'admin'
+            handleLogin(type) {
+                let form = (type === 'admin') ? this.adminForm : this.staffForm;
+
+                if(!form.username || !form.password) {
+                    this.$message.warning('请输入账号和密码');
+                    return;
+                }
+
+                this.loading = true;
+
+                // 使用 URLSearchParams 模拟表单提交格式，适配后端 @RequestParam
+                let params = new URLSearchParams();
+                params.append('username', form.username);
+                params.append('password', form.password);
+                params.append('loginType', type); // 关键：告诉后端我是谁
+
+                axios.post('/login', params)
+                    .then(res => {
+                        this.loading = false;
+                        let result = res.data;
+
+                        if (result === 'error') {
+                            this.$message.error('账号或密码错误');
+                        } else if (result === 'role_error') {
+                            // 后端返回的角色不匹配错误
+                            if (type === 'admin') {
+                                this.$message.error('您不是管理员，无法从此入口登录！');
+                            } else {
+                                this.$message.warning('管理员请点击下方的“管理员登录”入口');
+                            }
+                        } else {
+                            // 登录成功
+                            this.$message.success('登录成功，正在跳转...');
+                            setTimeout(() => {
+                                // 根据后端返回的职位（或原本的登录类型）进行跳转
+                                if (result === '管理员') {
+                                    window.location.href = '/leader/leader.html';
+                                } else {
+                                    window.location.href = '/generalStaff/generalStaff.html';
+                                }
+                            }, 1000);
+                        }
+                    })
+                    .catch(err => {
+                        this.loading = false;
+                        this.$message.error('服务器连接失败');
+                        console.error(err);
+                    });
+            },
+
+            // 注册逻辑 (保持不变)
+            handleRegister() {
+                if(!this.regForm.username || !this.regForm.name) {
+                    this.$message.warning('请填写账号和姓名');
+                    return;
+                }
+                axios.post('/register', this.regForm)
+                    .then(res => {
+                        if(res.data === 'success') {
+                            this.$message.success('申请提交成功！请联系管理员审核。');
+                            this.showRegister = false;
+                            this.regForm.username = '';
+                            this.regForm.name = '';
+                        } else {
+                            this.$message.error(res.data);
+                        }
+                    });
+            }
+        }
+    })
+</script>
+</body>
+</html>

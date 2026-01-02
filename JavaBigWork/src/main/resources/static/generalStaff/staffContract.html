@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>我的合同</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <div style="margin-bottom: 15px;">
+            <span style="font-weight: bold; font-size: 16px; margin-right: 20px;">我的合同</span>
+            <el-input v-model="searchKey" placeholder="输入合同名称搜索" style="width: 200px;" size="small" clearable @clear="loadData"></el-input>
+            <el-button type="primary" size="small" icon="el-icon-search" @click="loadData">查询</el-button>
+            <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">提交新合同</el-button>
+        </div>
+
+        <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+            <el-table-column prop="name" label="合同名称"></el-table-column>
+            <el-table-column prop="client.name" label="客户名称"></el-table-column>
+            <el-table-column prop="totalPrice" label="总金额"></el-table-column>
+            <el-table-column prop="createTime" label="签订日期" width="160"></el-table-column>
+            <el-table-column prop="state" label="状态" width="100" align="center">
+                <template slot-scope="scope">
+                    <el-tag v-if="scope.row.state === 1" type="success">已通过</el-tag>
+                    <el-tag v-else type="warning">待审核</el-tag>
+                </template>
+            </el-table-column>
+            <el-table-column label="备注" prop="content" show-overflow-tooltip></el-table-column>
+        </el-table>
+
+        <el-pagination
+                @current-change="handlePageChange"
+                :current-page="pi"
+                :page-size="ps"
+                layout="total, prev, pager, next, jumper"
+                :total="total"
+                style="margin-top: 15px; text-align: center;">
+        </el-pagination>
+    </el-card>
+
+    <el-dialog title="提交新合同" :visible.sync="dialogVisible" width="50%">
+        <el-alert title="提交后需等待管理员审核通过才生效" type="warning" :closable="false" style="margin-bottom:15px;"></el-alert>
+        <el-form :model="form" label-width="100px">
+            <el-form-item label="合同名称">
+                <el-input v-model="form.name"></el-input>
+            </el-form-item>
+            <el-form-item label="选择客户">
+                <el-select v-model="selectedClientIndex" placeholder="请选择客户" style="width: 100%;" @change="onClientChange">
+                    <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="index"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="所属片区">
+                <el-select v-model="selectedAreaId" placeholder="请选择片区" style="width: 100%;">
+                    <el-option v-for="item in areaList" :key="item.id" :label="item.name" :value="item.id"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="总金额">
+                <el-input v-model="form.totalPrice" type="number"></el-input>
+            </el-form-item>
+            <el-form-item label="签订日期">
+                <el-date-picker v-model="form.createTime" type="datetime" value-format="yyyy-MM-dd HH:mm:ss" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="交货日期">
+                <el-date-picker v-model="form.endTime" type="datetime" value-format="yyyy-MM-dd HH:mm:ss" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="合同内容">
+                <el-input type="textarea" v-model="form.content" rows="3"></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="dialogVisible = false">取 消</el-button>
+            <el-button type="primary" @click="save">提 交</el-button>
+        </span>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                tableData: [],
+                total: 0,
+                pi: 1, ps: 8,
+                searchKey: '',
+                dialogVisible: false,
+                form: { id: 0, name: '', totalPrice: '', createTime: '', endTime: '', content: '', client: null, area: null },
+                clientList: [],
+                areaList: [],
+                selectedClientIndex: null,
+                selectedAreaId: null
+            }
+        },
+        mounted() {
+            this.loadData();
+            this.loadOptions();
+        },
+        methods: {
+            formatDate(date) {
+                if (!date) return '';
+                let y = date.getFullYear();
+                let m = (date.getMonth() + 1).toString().padStart(2, '0');
+                let d = date.getDate().toString().padStart(2, '0');
+                let h = date.getHours().toString().padStart(2, '0');
+                let min = date.getMinutes().toString().padStart(2, '0');
+                let s = date.getSeconds().toString().padStart(2, '0');
+                return `${y}-${m}-${d} ${h}:${min}:${s}`;
+            },
+
+            loadData() {
+                this.loading = true;
+                axios.get('/contract/get', {
+                    params: { findCondition: this.searchKey, pageNumber: this.pi - 1, pageSize: this.ps, type: 'my' }
+                }).then(res => {
+                    this.tableData = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                });
+            },
+            loadOptions() {
+                axios.post('/client/getAll').then(res => this.clientList = res.data);
+                axios.get('/salesArea/getAll').then(res => this.areaList = res.data);
+            },
+            onClientChange(index) {
+                let client = this.clientList[index];
+                if(client && client.area) {
+                    this.selectedAreaId = client.area.id;
+                }
+            },
+            handleAdd() {
+                let nowStr = this.formatDate(new Date());
+                this.form = { id: 0, name: '', totalPrice: '', createTime: nowStr, endTime: '', content: '', client: null, area: null };
+
+                this.selectedClientIndex = null;
+                this.selectedAreaId = null;
+                this.dialogVisible = true;
+            },
+            save() {
+                if(this.selectedClientIndex === null) return this.$message.warning("请选择客户");
+                if(!this.selectedAreaId) return this.$message.warning("请选择片区");
+
+                this.form.client = this.clientList[this.selectedClientIndex];
+                this.form.area = this.areaList.find(a => a.id === this.selectedAreaId);
+                if(this.form.endTime === '') this.form.endTime = null;
+
+                axios.post('/contract/save', this.form).then(res => {
+                    if (res.data.includes("成功")) {
+                        this.$message.success("提交成功，请等待审核");
+                        this.dialogVisible = false;
+                        this.loadData();
+                    } else {
+                        this.$message.error(res.data);
+                    }
+                }).catch(err => {
+                    console.error(err);
+                    this.$message.error("提交失败，请检查网络或控制台");
+                });
+            },
+            handlePageChange(p) {
+                this.pi = p;
+                this.loadData();
+            }
+        }
+    })
+</script>
+</body>
+</html>

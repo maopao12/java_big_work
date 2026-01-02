@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>销售机会管理新</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+        .el-tag { margin-right: 5px; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <el-tabs v-model="activeTab" @tab-click="handleTabClick">
+
+            <el-tab-pane label="所有销售机会" name="all">
+                <div style="margin-bottom: 15px;">
+                    <el-input v-model="searchKey" placeholder="输入机会主题搜索" style="width: 200px;" size="small" clearable @clear="loadData"></el-input>
+                    <el-button type="primary" size="small" icon="el-icon-search" @click="loadData">查询</el-button>
+                    <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增机会</el-button>
+                </div>
+
+                <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+                    <el-table-column prop="name" label="机会主题"></el-table-column>
+                    <el-table-column prop="client.name" label="客户名称"></el-table-column>
+                    <el-table-column prop="area.name" label="所属片区"></el-table-column>
+                    <el-table-column prop="principal.name" label="负责人">
+                        <template slot-scope="scope">
+                            <span v-if="scope.row.principal">{{ scope.row.principal.name }}</span>
+                            <el-tag v-else type="danger" size="mini">暂定 (待分配)</el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="state" label="状态" width="120">
+                        <template slot-scope="scope">
+                            <el-tag :type="getStateColor(scope.row.state)">{{ scope.row.state }}</el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="操作" width="150" align="center">
+                        <template slot-scope="scope">
+                            <el-button size="mini" type="primary" @click="handleEdit(scope.row)">编辑</el-button>
+                            <el-button size="mini" type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+
+                <el-pagination v-if="activeTab==='all'" @current-change="handlePageChange" :current-page="pi" :page-size="ps" layout="total, prev, pager, next, jumper" :total="total" style="margin-top: 15px; text-align: center;"></el-pagination>
+            </el-tab-pane>
+
+            <el-tab-pane label="待分配项目 (审核报名)" name="pending">
+                <el-alert title="此处列出所有负责人为'暂定'的项目，您可以点击分配，查看报名情况并指派负责人" type="warning" show-icon :closable="false" style="margin-bottom:10px;"></el-alert>
+
+                <el-table :data="pendingData" border stripe style="width: 100%" v-loading="loading">
+                    <el-table-column prop="name" label="机会主题"></el-table-column>
+                    <el-table-column prop="client.name" label="客户名称"></el-table-column>
+                    <el-table-column prop="area.name" label="所属片区"></el-table-column>
+                    <el-table-column label="当前状态" width="120">
+                        <el-tag type="danger">待分配</el-tag>
+                    </el-table-column>
+                    <el-table-column label="操作" width="200" align="center">
+                        <template slot-scope="scope">
+                            <el-button size="mini" type="success" icon="el-icon-user" @click="openAssignDialog(scope.row)">分配 / 审核报名</el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </el-tab-pane>
+        </el-tabs>
+    </el-card>
+
+    <el-dialog :title="formTitle" :visible.sync="dialogVisible" width="50%">
+        <el-form :model="form" label-width="100px">
+            <el-form-item label="机会主题">
+                <el-input v-model="form.name"></el-input>
+            </el-form-item>
+            <el-form-item label="项目名称">
+                <el-input v-model="form.projectName"></el-input>
+            </el-form-item>
+            <el-form-item label="客户名称">
+                <el-select v-model="selectedClientIndex" filterable placeholder="请选择客户" style="width: 100%;">
+                    <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="index"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="所属片区">
+                <el-select v-model="selectedAreaId" placeholder="请选择片区" style="width: 100%;">
+                    <el-option v-for="item in areaList" :key="item.id" :label="item.name" :value="item.id"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="负责人">
+                <el-select v-model="selectedStaffId" filterable placeholder="请选择 (不选则为暂定)" clearable style="width: 100%;">
+                    <el-option v-for="item in staffList" :key="item.id" :label="item.name" :value="item.id"></el-option>
+                </el-select>
+                <div style="font-size: 12px; color: #999;">注：如果不选择负责人，项目将进入“待分配”列表，允许员工报名。</div>
+            </el-form-item>
+            <el-form-item label="备注">
+                <el-input type="textarea" v-model="form.remark"></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="save">确定</el-button>
+        </span>
+    </el-dialog>
+
+    <el-dialog title="指派负责人" :visible.sync="assignVisible" width="45%">
+        <p style="font-weight: bold; margin-bottom: 10px;">正在为项目【{{assignProjectName}}】分配负责人：</p>
+
+        <el-card shadow="never" style="margin-bottom: 20px;">
+            <div slot="header"><span><i class="el-icon-collection-tag"></i> 已报名员工列表</span></div>
+            <el-table :data="signupList" size="mini" border empty-text="暂无员工报名">
+                <el-table-column property="staff.name" label="姓名" width="100"></el-table-column>
+                <el-table-column property="staff.post" label="职位"></el-table-column>
+                <el-table-column property="signupTime" label="报名时间" width="160">
+                    <template slot-scope="scope">{{ scope.row.signupTime.replace('T', ' ').substring(0, 19) }}</template>
+                </el-table-column>
+                <el-table-column label="操作" width="100" align="center">
+                    <template slot-scope="scope">
+                        <el-button type="text" size="medium" style="color: #67C23A; font-weight: bold;" @click="confirmAssign(scope.row.staff.id)">选他</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </el-card>
+
+        <el-card shadow="never">
+            <div slot="header"><span><i class="el-icon-edit-outline"></i> 直接指定其他人</span></div>
+            <div style="display: flex;">
+                <el-select v-model="directAssignId" filterable placeholder="搜索选择员工" style="flex: 1;">
+                    <el-option v-for="item in staffList" :key="item.id" :label="item.name" :value="item.id"></el-option>
+                </el-select>
+                <el-button type="primary" style="margin-left: 10px;" @click="confirmAssign(directAssignId)" :disabled="!directAssignId">确定指派</el-button>
+            </div>
+        </el-card>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                activeTab: 'all',
+                tableData: [], pendingData: [],
+                total: 0, pi: 1, ps: 8, searchKey: '',
+
+                // 新增/编辑弹窗数据
+                dialogVisible: false, formTitle: '', form: {},
+                clientList: [], areaList: [], staffList: [],
+                selectedClientIndex: null, selectedAreaId: null, selectedStaffId: null,
+
+                // 分配弹窗数据
+                assignVisible: false,
+                assignProjectName: '',
+                assignProjectId: null,
+                signupList: [],
+                directAssignId: null
+            }
+        },
+        mounted() {
+            this.loadData();
+            this.loadOptions();
+        },
+        methods: {
+            handleTabClick(tab) {
+                if(tab.name === 'all') this.loadData();
+                else this.loadPending();
+            },
+            loadData() {
+                this.loading = true;
+                let params = new URLSearchParams();
+                params.append('pi', this.pi); params.append('ps', this.ps);
+                params.append('nameKey', this.searchKey);
+                params.append('type', 'all'); // 查所有
+                axios.post('/findPageProjectChanceByKey', params).then(res => {
+                    this.tableData = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                });
+            },
+            loadPending() {
+                this.loading = true;
+                let params = new URLSearchParams();
+                params.append('pi', 1); params.append('ps', 100);
+                params.append('type', 'pending'); // 查待分配
+                axios.post('/findPageProjectChanceByKey', params).then(res => {
+                    this.pendingData = res.data.content;
+                    this.loading = false;
+                });
+            },
+            loadOptions() {
+                axios.post('/client/getAll').then(res => this.clientList = res.data);
+                axios.get('/salesArea/getAll').then(res => this.areaList = res.data);
+                axios.get('/staff/getAll').then(res => this.staffList = res.data);
+            },
+            getStateColor(state) {
+                if(state === '待分配') return 'danger';
+                if(state === '已分配/跟踪') return 'primary';
+                if(state === '已完成') return 'success';
+                return 'info';
+            },
+            handleAdd() {
+                this.formTitle = '新增销售机会';
+                this.form = { id: 0, name: '', projectName: '', remark: '' };
+                this.selectedClientIndex = null;
+                this.selectedAreaId = null;
+                this.selectedStaffId = null; // 默认不选，即暂定
+                this.dialogVisible = true;
+            },
+            handleEdit(row) {
+                this.formTitle = '编辑销售机会';
+                this.form = JSON.parse(JSON.stringify(row));
+
+                // 回显
+                if(row.client) this.selectedClientIndex = this.clientList.findIndex(c => c.clientId === row.client.clientId);
+                if(row.area) this.selectedAreaId = row.area.id;
+
+                // 如果没有principal，就是暂定，selectedStaffId置空
+                if(row.principal) this.selectedStaffId = row.principal.id;
+                else this.selectedStaffId = null;
+
+                this.dialogVisible = true;
+            },
+            save() {
+                if(this.selectedClientIndex === null) return this.$message.warning("请选择客户");
+                if(!this.selectedAreaId) return this.$message.warning("请选择片区");
+
+                this.form.client = this.clientList[this.selectedClientIndex];
+                this.form.area = this.areaList.find(a => a.id === this.selectedAreaId);
+
+                if(this.selectedStaffId) {
+                    this.form.principal = this.staffList.find(s => s.id === this.selectedStaffId);
+                } else {
+                    this.form.principal = null; // 用户清空了选择，即设为暂定
+                }
+
+                axios.post('/saveProjectChance', this.form).then(res => {
+                    this.$message.success(res.data);
+                    this.dialogVisible = false;
+                    this.loadData();
+                    // 如果当前在待分配tab，也刷新一下
+                    if(this.activeTab === 'pending') this.loadPending();
+                });
+            },
+            handleDelete(id) {
+                this.$confirm('删除该机会?', '提示').then(() => {
+                    let params = new URLSearchParams(); params.append('id', id);
+                    axios.post('/deleteProjectChance', params).then(res => {
+                        this.$message.success("删除成功");
+                        this.loadData();
+                    });
+                });
+            },
+
+            // --- 分配逻辑 ---
+            openAssignDialog(row) {
+                this.assignProjectId = row.id;
+                this.assignProjectName = row.name;
+                this.directAssignId = null; // 重置直接指定人
+                this.assignVisible = true;
+
+                // 加载该项目的报名列表
+                axios.get('/getProjectSignups?projectId=' + row.id).then(res => {
+                    this.signupList = res.data;
+                });
+            },
+            confirmAssign(staffId) {
+                let params = new URLSearchParams();
+                params.append('projectId', this.assignProjectId);
+                params.append('staffId', staffId);
+
+                axios.post('/assignProject', params).then(res => {
+                    if(res.data === 'ok') {
+                        this.$message.success("指派成功！项目已转为'已分配'状态");
+                        this.assignVisible = false;
+                        this.loadPending(); // 刷新待分配列表，该项目会消失
+                    } else {
+                        this.$message.error(res.data);
+                    }
+                });
+            },
+            handlePageChange(val) { this.pi = val; this.loadData(); }
+        }
+    })
+</script>
+</body>
+</html>

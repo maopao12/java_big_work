@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>客户来访管理</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+        /* 按钮组样式优化 */
+        .op-btn-group .el-button { padding: 7px 10px; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <el-tabs v-model="activeTab" @tab-click="handleTabClick">
+
+            <el-tab-pane label="正式来访记录" name="formal">
+                <div style="margin-bottom: 15px;">
+                    <el-input v-model="searchKey" placeholder="客户名称" style="width: 200px;" size="small" clearable @clear="loadData"></el-input>
+                    <el-button type="primary" size="small" icon="el-icon-search" @click="loadData">查询</el-button>
+                    <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增记录</el-button>
+                </div>
+                <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+                    <el-table-column prop="client.name" label="客户名称"></el-table-column>
+                    <el-table-column prop="liaisonMan.name" label="联络员"></el-table-column>
+                    <el-table-column prop="visitTime" label="来访日期" width="120"></el-table-column>
+                    <el-table-column prop="visitForWhat" label="来访目的"></el-table-column>
+                    <el-table-column prop="state" label="当前状态" width="100">
+                        <template slot-scope="scope">
+                            <el-tag :type="getTagType(scope.row.state)">{{ scope.row.state }}</el-tag>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column label="操作" width="240" align="center">
+                        <template slot-scope="scope">
+                            <el-button-group class="op-btn-group">
+                                <el-button size="mini" type="primary" icon="el-icon-edit" @click="handleEdit(scope.row)">编辑</el-button>
+                                <el-button size="mini" type="warning" icon="el-icon-refresh" @click="handleForceState(scope.row)">状态</el-button>
+                                <el-button size="mini" type="danger" icon="el-icon-delete" @click="handleDelete(scope.row.id)">删除</el-button>
+                            </el-button-group>
+                        </template>
+                    </el-table-column>
+                </el-table>
+                <el-pagination v-if="activeTab==='formal'" @current-change="handlePageChange" :current-page="pi" :page-size="ps" layout="total, prev, pager, next, jumper" :total="total" style="margin-top: 15px; text-align: center;"></el-pagination>
+            </el-tab-pane>
+
+            <el-tab-pane label="待办审批" name="pending">
+                <span slot="label">待办审批 <el-badge :value="pendingList.length" v-if="pendingList.length>0" class="item"></el-badge></span>
+                <el-alert title="包含新提交的记录申请，以及状态推进申请" type="info" show-icon :closable="false" style="margin-bottom:10px;"></el-alert>
+
+                <el-table :data="pendingList" border stripe style="width: 100%" v-loading="loading">
+                    <el-table-column prop="client.name" label="客户名称"></el-table-column>
+                    <el-table-column prop="liaisonMan.name" label="提交人"></el-table-column>
+                    <el-table-column label="申请类型" width="150">
+                        <template slot-scope="scope">
+                            <el-tag v-if="scope.row.state === '待审核'" type="danger">新增申请</el-tag>
+                            <el-tag v-else type="warning">进度推进</el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="详情" width="250">
+                        <template slot-scope="scope">
+                            <span v-if="scope.row.state === '待审核'">申请创建新记录 (默认为预约)</span>
+                            <span v-else>
+                                当前: <b>{{scope.row.state}}</b> <i class="el-icon-right"></i> 申请变更为: <b>{{scope.row.auditState}}</b>
+                            </span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="操作" align="center">
+                        <template slot-scope="scope">
+                            <div v-if="scope.row.state === '待审核'">
+                                <el-button size="mini" type="success" icon="el-icon-check" @click="audit(scope.row.id, 'new', 'pass')">通过</el-button>
+                                <el-button size="mini" type="danger" icon="el-icon-close" @click="audit(scope.row.id, 'new', 'reject')">驳回</el-button>
+                            </div>
+                            <div v-else>
+                                <el-button size="mini" type="success" icon="el-icon-check" @click="audit(scope.row.id, 'advance', 'pass')">同意</el-button>
+                                <el-button size="mini" type="info" icon="el-icon-close" @click="audit(scope.row.id, 'advance', 'reject')">拒绝</el-button>
+                            </div>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </el-tab-pane>
+        </el-tabs>
+    </el-card>
+
+    <el-dialog :title="formTitle" :visible.sync="dialogVisible" width="50%">
+        <el-form :model="form" label-width="100px">
+            <el-form-item label="客户名称">
+                <el-select v-model="selectedClientIndex" filterable placeholder="请选择客户" style="width: 100%;">
+                    <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="index"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="联络员">
+                <el-select v-model="selectedStaffId" filterable placeholder="请选择员工" style="width: 100%;">
+                    <el-option v-for="item in staffList" :key="item.id" :label="item.name" :value="item.id"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="来访时间">
+                <el-date-picker v-model="form.visitTime" type="date" value-format="yyyy-MM-dd" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="来访目的">
+                <el-input v-model="form.visitForWhat"></el-input>
+            </el-form-item>
+            <el-form-item label="备注">
+                <el-input type="textarea" v-model="form.remark"></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer">
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="save">确定</el-button>
+        </span>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                activeTab: 'formal',
+                tableData: [], pendingList: [],
+                total: 0, pi: 1, ps: 8, searchKey: '',
+
+                dialogVisible: false, formTitle: '',
+                form: {},
+                clientList: [], staffList: [],
+                selectedClientIndex: null, selectedStaffId: null
+            }
+        },
+        mounted() {
+            this.loadData();
+            this.loadPending();
+            this.loadOptions();
+        },
+        methods: {
+            handleTabClick(tab) {
+                if(tab.name === 'formal') this.loadData();
+                else this.loadPending();
+            },
+            loadData() {
+                this.loading = true;
+                axios.get('/clientVisit/get', {
+                    params: { findCondition: this.searchKey, pageNumber: this.pi - 1, pageSize: this.ps, type: 'all' }
+                }).then(res => {
+                    this.tableData = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                });
+            },
+            loadPending() {
+                axios.get('/clientVisit/get', {
+                    params: { findCondition: '', pageNumber: 0, pageSize: 100, type: 'pending' }
+                }).then(res => {
+                    this.pendingList = res.data.content;
+                });
+            },
+            loadOptions() {
+                axios.post('/client/getAll').then(res => this.clientList = res.data);
+                axios.get('/staff/getAll').then(res => this.staffList = res.data);
+            },
+            getTagType(state) {
+                if(state === '待审核') return 'info';
+                if(state === '预约') return 'primary';
+                if(state === '进行中') return 'warning';
+                if(state === '完成') return 'success';
+                return '';
+            },
+            handleAdd() {
+                this.formTitle = "新增记录";
+                this.form = { id: 0, visitTime: '', visitForWhat: '', remark: '' };
+                this.selectedClientIndex = null;
+                this.selectedStaffId = null;
+                this.dialogVisible = true;
+            },
+            handleEdit(row) {
+                this.formTitle = "编辑记录";
+                this.form = JSON.parse(JSON.stringify(row));
+                if(row.client) this.selectedClientIndex = this.clientList.findIndex(c => c.clientId === row.client.clientId);
+                if(row.liaisonMan) this.selectedStaffId = row.liaisonMan.id;
+                this.dialogVisible = true;
+            },
+            save() {
+                if(this.selectedClientIndex === null) return this.$message.warning("请选择客户");
+                if(!this.selectedStaffId) return this.$message.warning("请选择联络员");
+
+                this.form.client = this.clientList[this.selectedClientIndex];
+                this.form.liaisonMan = this.staffList.find(s => s.id === this.selectedStaffId);
+
+                axios.post('/clientVisit/save', this.form).then(res => {
+                    this.$message.success(res.data);
+                    this.dialogVisible = false;
+                    this.loadData();
+                });
+            },
+            handleDelete(id) {
+                this.$confirm('删除该记录?', '提示').then(() => {
+                    axios.post('/clientVisit/delete', id, {headers:{'Content-Type':'application/json'}}).then(res => {
+                        this.loadData();
+                        this.$message.success("删除成功");
+                    });
+                });
+            },
+            handleForceState(row) {
+                this.$prompt('请输入目标状态 (预约 / 进行中 / 完成)', '调整状态', {
+                    confirmButtonText: '确定',
+                    cancelButtonText: '取消',
+                    inputPattern: /^(预约|进行中|完成)$/,
+                    inputErrorMessage: '只能输入: 预约, 进行中, 完成'
+                }).then(({ value }) => {
+                    let params = new URLSearchParams();
+                    params.append('id', row.id);
+                    params.append('targetState', value);
+                    axios.post('/clientVisit/forceChangeState', params).then(res => {
+                        this.$message.success("状态已更新");
+                        this.loadData();
+                    });
+                });
+            },
+            audit(id, type, action) {
+                let params = new URLSearchParams();
+                params.append('type', type);
+                params.append('action', action);
+                axios.post('/clientVisit/audit', id, {
+                    headers: {'Content-Type': 'application/json'},
+                    params: { type: type, action: action }
+                }).then(res => {
+                    this.$message.success("操作成功");
+                    this.loadPending();
+                    this.loadData();
+                });
+            },
+            handlePageChange(val) { this.pi = val; this.loadData(); }
+        }
+    })
+</script>
+</body>
+</html>

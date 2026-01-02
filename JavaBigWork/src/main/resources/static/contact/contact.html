@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+    <link rel="stylesheet" href="../lib/index.css">
+    <script src="../lib/vue.js"></script>
+    <script src="../lib/index.js"></script>
+    <script src="../lib/axios.js"></script>
+    <script src="../lib/jquery.js"></script>
+
+    <link rel="stylesheet" href="contract.css">
+</head>
+<body>
+<div id="contract">
+    <div class="dialogs">
+        <el-dialog
+                width="50%"
+                :visible.sync="newDialog"
+                :title="newTit">
+            <el-tabs
+                    :value="1"
+                    type="border-card"
+                    tab-position="left">
+                <el-tab-pane label="合同信息" name="1">
+                    <el-form
+                            label-width="100px"
+                            label-position="right">
+                        <el-form-item
+                                label="合同名称">
+                            <el-input v-model="newContact.name"></el-input>
+                        </el-form-item>
+                        <el-form-item
+                                label="客户名称">
+                            <el-input v-model="newContact.customerName"></el-input>
+                        </el-form-item>
+                        <el-form-item
+                                label="开始事件">
+                            <el-date-picker
+                                    v-model="newContact.createTime"
+                                    type="date"
+                                    size="mini">
+                            </el-date-picker>
+                        </el-form-item>
+                        <el-form-item
+                                label="结束事件">
+                            <el-date-picker
+                                    v-model="newContact.endTime"
+                                    type="date"
+                                    size="mini">
+                            </el-date-picker>
+                        </el-form-item>
+                        <el-form-item
+                                label="备注">
+                            <el-input v-model="newContact.remark"></el-input>
+                        </el-form-item>
+                        <el-form-item
+                                label="片区负责人编号">
+                            <el-input v-model="newContact.p1"></el-input>
+                        </el-form-item>
+                        <el-form-item
+                                label="部门负责人编号">
+                            <el-input v-model="newContact.p2"></el-input>
+                        </el-form-item>
+                        <el-form-item
+                                label="公司领导编号">
+                            <el-input v-model="newContact.p3"></el-input>
+                        </el-form-item>
+                        <el-form-item
+                                label="财务总监编号">
+                            <el-input v-model="newContact.p4"></el-input>
+                        </el-form-item>
+                    </el-form>
+                </el-tab-pane>
+                <el-tab-pane label="细目" name="2">
+                    <el-table
+                            :data="tupt ? newContact.equipments : equipments">
+                        <el-table-column
+                                width="80"
+                                prop="id"
+                                label="编号">
+                        </el-table-column>
+                        <el-table-column
+                                width="80"
+                                prop="name"
+                                label="名称">
+                        </el-table-column>
+                        <el-table-column
+                                width="80"
+                                prop="type"
+                                label="类型">
+                        </el-table-column>
+                        <el-table-column
+                                width="80"
+                                prop="model"
+                                label="型号">
+                        </el-table-column>
+                        <el-table-column
+                                width="80"
+                                prop="size"
+                                label="尺寸">
+                        </el-table-column>
+                        <el-table-column
+                                width="80"
+                                prop="weight"
+                                label="重量">
+                        </el-table-column>
+                        <el-table-column
+                                width="80"
+                                label="操作"
+                                fixed="right">
+                            <template slot-scope="scope">
+                                <el-button @click="delEq(scope.row.id)" type="danger" size="mini">删除</el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                    <div style="text-align: right; line-height: 50px">
+                        <el-button type="success" size="mini" @click="addEq=true">添加</el-button>
+                    </div>
+                    <el-dialog
+                            append-to-body="true"
+                            width="30%"
+                            center="true"
+                            :visible.sync="addEq"
+                            title="添加细目">
+                        <el-form
+                                label-width="80px">
+                            <el-form-item
+                                    label="产品编号">
+                                <el-input v-model="eId"></el-input>
+                            </el-form-item>
+                        <el-button @click="addEq=false">取消</el-button>
+                            <el-button @click="getEq">保存</el-button>
+                        </el-form>
+                    </el-dialog>
+                </el-tab-pane>
+                <el-tab-pane label="付款阶段" name="3">
+                    <el-table
+                            :data="tupt ? newContact.payments : payments">
+                        <el-table-column
+                                sort
+                                width="100px"
+                                prop="num"
+                                label="付款阶段">
+                        </el-table-column>
+                        <el-table-column
+                                width="100px"
+                                prop="sum"
+                                label="付款金额">
+                        </el-table-column>
+                        <el-table-column
+                                width="100px"
+                                prop="name"
+                                label="阶段名称">
+                        </el-table-column>
+                        <el-table-column
+                                label="付款日期">
+                            <template slot-scope="scope">
+                                <el-date-picker
+                                        v-model="scope.row.day"
+                                        type="date">
+                                </el-date-picker>
+                            </template>
+                        </el-table-column>
+                        <el-table-column
+                                width="100px"
+                                prop="remark"
+                                label="备注">
+                        </el-table-column>
+                    </el-table>
+                    <div style="text-align: right; line-height: 50px">
+                        <el-button type="success" size="mini" @click="addPa=true">添加</el-button>
+                    </div>
+                    <el-dialog
+                            append-to-body="true"
+                            width="30%"
+                            center="true"
+                            :visible.sync="addPa"
+                            title="付款阶段">
+                        <el-form
+                                label-width="80px">
+                            <el-form-item
+                                    label="付款金额">
+                                <el-input v-model="payment.sum"></el-input>
+                            </el-form-item>
+                            <el-form-item
+                                    label="阶段名称">
+                                <el-input v-model="payment.name"></el-input>
+                            </el-form-item>
+                            <el-form-item
+                                    label="付款日期">
+                                <el-date-picker
+                                        v-model="payment.day"
+                                        type="date">
+                                </el-date-picker>
+                            </el-form-item>
+                            <el-form-item
+                                    label="备注">
+                                <el-input v-model="payment.remark"></el-input>
+                            </el-form-item>
+
+                            <div style="text-align: center;">
+                                <el-button @click="addPa=false">取消</el-button>
+                                <el-button @click="getPa">保存</el-button>
+                            </div>
+                        </el-form>
+                    </el-dialog>
+                </el-tab-pane>
+                <el-tab-pane label="提交" name="4">
+                    <el-card style="height: 80%">
+                        <div style="text-align: center">
+                            <el-button @click="submitc">确认提交</el-button>
+                        </div>
+                    </el-card>
+                </el-tab-pane>
+            </el-tabs>
+        </el-dialog>
+    </div>
+    <el-row style="line-height: 100px">
+        <el-col :offset="1" :span="4">
+            <el-button @click="makeNew(0);tupt" type="success">新增</el-button>
+        </el-col>
+        <el-col :offset="12" :span="4">
+            <el-input v-model="findCondition"></el-input>
+        </el-col>
+        <el-col :span="3">
+            <el-button @click="fin(1)" type="warning">查询</el-button>
+        </el-col>
+    </el-row>
+    <el-table
+            :data="contracts">
+        <el-table-column
+                width="180"
+                prop="id"
+                label="编号">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="name"
+                label="合同名称">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="customerName"
+                label="客户名称">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="签订时间">
+            <template slot-scope="scope">
+                <el-date-picker
+                        style="width: 160px"
+                        size="mini"
+                        type="date"
+                        disabled="true"
+                        v-model="scope.row.createTime">
+                </el-date-picker>
+            </template>
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="交货期">
+            <template slot-scope="scope">
+                <el-date-picker
+                        style="width: 160px"
+                        size="mini"
+                        type="date"
+                        disabled="true"
+                        v-model="scope.row.endTime">
+                </el-date-picker>
+            </template>
+        </el-table-column>
+        <el-table-column
+                prop="remark"
+                label="备注">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="合同审批流程">
+            <template slot-scope="scope">
+                <el-button @click="" type="text" size="mini">查看</el-button>
+            </template>
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="合同执行动态">
+            <template slot-scope="scope">
+                <el-button @click="" type="text" size="mini">查看</el-button>
+            </template>
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="操作"
+                fixed="right">
+            <template slot-scope="scope">
+                <el-button @click="makeNew(scope.row);tupt = true; " type="primary" size="mini">编辑</el-button>
+                <el-button @click="del(scope.row.id)" type="danger" size="mini">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+    <el-pagination
+            layout="prev, pager, next, total"
+            page-size="5"
+            @current-change="fin"
+            :total="tot">
+    </el-pagination>
+</div>
+
+<script>
+    let vm = new Vue({
+        el: '#contract',
+        data: {
+            newDialog: false,
+            contracts: [],
+            newContact: {p1: {name: 0}, p2:{name: 0}, p3:{name: 0},p4:{name: 0}},
+            payments: [],
+            tot: 0,
+            findCondition: null,
+            newTit: null,
+            equipments: [],
+            addEq: false,
+            addPa: false,
+            payment: {},
+            eId: 0,
+            tupt: false,
+            tt: null,
+        },
+        created() {
+            data = {
+                findCondition: null,
+                pageNumber: 0,
+                pageSize: 5,
+            }
+            $.ajax({
+                url: 'http://localhost:8080/contract/get',
+                type: 'GET',
+                data: data,
+                success(result) {
+                    arr = result.content;
+                    for (var i = 0; i < arr.length; i++) {
+                        vm.contracts.push(arr[i])
+                    }
+                    vm.tot = result.totalElements
+                },
+                error() {
+                    console.log('init contract error')
+                }
+            })
+        },
+        methods: {
+            submitc() {
+                this.newDialog = false
+                this.newContact.payments = this.payments
+                this.newContact.equipments = this.equipments
+                this.payments = []
+                this.equipments = []
+                $.ajax({
+                    url: 'http://localhost:8080/contract/save',
+                    type: 'POST',
+                    data: JSON.stringify(this.newContact),
+                    contentType: "application/json",
+                    success(result) {
+                        vm.$message({
+                            message: '操作成功',
+                            type: 'success'
+                        });
+                        console.log(contract)
+                    },
+                    error() {
+                        console.log('add or upt error')
+                    }
+                })
+            },
+            delEq(id) {
+                for (var i = 0; i < this.equipments.length; i++) {
+                    if (this.equipments[i].id === id) {
+                        this.equipments.splice(i, 1);
+                        break;
+                    }
+                }
+            },
+            getEq() {
+                this.addEq = false;
+                $.ajax({
+                    url: 'http://localhost:8080/equipment/getOne',
+                    type: 'GET',
+                    data: {id: vm.eId},
+                    success(e) {
+                       console.log(e)
+                       vm.equipments.push(e)
+                    },
+                    error() {
+            console.log('add ')
+                    }
+                })
+            },
+            getPa() {
+                this.payments.push(this.payment)
+                this.payment = {
+                    name: null,
+                    sum: null,
+                    day: null,
+                    remark: null,
+                }
+                this.addPa = false
+            },
+            makeNew(opt) {
+                this.newDialog = true
+                if (opt === 0) {
+                    this.newTit = '新增'
+                    this.newContact = {
+                        name: null,
+                        staff: {
+                            id: null
+                        }
+                    }
+                }
+                else {
+                    this.newTit = '编辑'
+                    this.newContact = opt
+                }
+            },
+            makeUnNew() {
+                this.newDialog = false
+            },
+            add_upt(contract) {
+                $.ajax({
+                    url: 'http://localhost:8080/contract/save',
+                    type: 'POST',
+                    data: JSON.stringify(contract),
+                    contentType: "application/json",
+                    success(result) {
+                        vm.$message({
+                            message: '操作成功',
+                            type: 'success'
+                        });
+                        console.log(contract)
+                    },
+                    error() {
+                        console.log('add or upt error')
+                    }
+                })
+            },
+            fin(pageNumber) {
+                this.contracts = []
+                data= {
+                    findCondition: vm.findCondition,
+                    pageNumber: pageNumber - 1,
+                    pageSize: 5,
+                }
+                $.ajax({
+                    url: 'http://localhost:8080/contract/get',
+                    type: 'GET',
+                    data: data,
+                    success(result) {
+                        arr = result.content;
+                        for (var i = 0; i < arr.length; i++) {
+                            vm.contracts.push(arr[i])
+                        }
+                        vm.tot = result.totalElements
+                    },
+                    error() {
+                        console.log('find contract error')
+                    }
+                })
+            },
+            del(id) {
+                this.$alert('确认删除', {
+                    confirmButtonText: '确定',
+                    callback: action => {
+                        $.ajax({
+                            url: 'http://localhost:8080/contract/delete',
+                            type: 'POST',
+                            data: JSON.stringify(id),
+                            contentType: 'application/json',
+                            success(result) {
+                                vm.$message({
+                                    type: 'error',
+                                    message: '删除成功'
+                                })
+                            },
+                            error() {
+                                console.log('delete contract error')
+                            }
+                        })
+                    }
+                });
+            }
+        }
+    })
+</script>
+</body>
+</html>

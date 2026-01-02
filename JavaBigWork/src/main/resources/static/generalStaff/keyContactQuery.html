@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>客户关键人物查询</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+        .el-table .cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <div style="margin-bottom: 15px;">
+            <el-input v-model="searchKey" placeholder="输入姓名或客户名搜索" style="width: 250px;" size="small" clearable @clear="loadData"></el-input>
+            <el-button type="primary" size="small" icon="el-icon-search" @click="loadData">查询</el-button>
+        </div>
+
+        <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+            <el-table-column prop="name" label="姓名" width="100" fixed></el-table-column>
+            <el-table-column prop="client.name" label="所属客户" width="150" show-overflow-tooltip></el-table-column>
+            <el-table-column prop="gender" label="性别" width="50"></el-table-column>
+            <el-table-column prop="birthday" label="生日" width="100">
+                <template slot-scope="scope">{{ scope.row.birthday ? scope.row.birthday.substring(0,10) : '' }}</template>
+            </el-table-column>
+            <el-table-column prop="post" label="职务" width="100"></el-table-column>
+            <el-table-column prop="maritalStatus" label="婚姻状况" width="80"></el-table-column>
+            <el-table-column prop="hobbies" label="个人爱好" width="120" show-overflow-tooltip></el-table-column>
+            <el-table-column prop="phone" label="电话" width="120"></el-table-column>
+            <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip></el-table-column>
+            <el-table-column prop="isPrimaryContact" label="主要" width="70">
+                <template slot-scope="scope">
+                    <el-tag size="mini" :type="scope.row.isPrimaryContact === '是' ? 'success' : 'info'">{{ scope.row.isPrimaryContact }}</el-tag>
+                </template>
+            </el-table-column>
+        </el-table>
+
+        <el-pagination
+                @current-change="handlePageChange"
+                :current-page="pi"
+                :page-size="ps"
+                layout="total, prev, pager, next, jumper"
+                :total="total"
+                style="margin-top: 15px; text-align: center;">
+        </el-pagination>
+    </el-card>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                tableData: [],
+                total: 0,
+                pi: 1, ps: 10,
+                searchKey: ''
+            }
+        },
+        mounted() {
+            this.loadData();
+        },
+        methods: {
+            loadData() {
+                this.loading = true;
+                axios.get('/keyContact/get', {
+                    params: { findCondition: this.searchKey, pageNumber: this.pi - 1, pageSize: this.ps }
+                }).then(res => {
+                    this.tableData = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                });
+            },
+            handlePageChange(val) {
+                this.pi = val;
+                this.loadData();
+            }
+        }
+    })
+</script>
+</body>
+</html>

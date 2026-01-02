@@ -1,0 +1,268 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+    <link rel="stylesheet" href="../../lib/index.css">
+    <script src="../../lib/vue.js"></script>
+    <script src="../../lib/index.js"></script>
+    <script src="../../lib/axios.js"></script>
+    <script src="../../lib/jquery.js"></script>
+
+    <link rel="stylesheet" href="equipment.css">
+</head>
+<body>
+<div id="equipment">
+    <div class="dialogs">
+        <el-dialog
+                width="30%"
+                :visible.sync="newDialog"
+                :title="newTit">
+            <el-form
+                    label-position="right"
+                    label-width="120px">
+                <el-form-item
+                        label="名称">
+                    <el-input v-model="newEquipment.name" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="设备类型">
+                    <el-select v-model="newEquipment.type" placeholder="请选择">
+                        <el-option
+                                v-for="item in types"
+                                :key="item.name"
+                                :label="item.name"
+                                :value="item.name">
+                        </el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item
+                        label="型号">
+                    <el-input v-model="newEquipment.model" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="尺寸">
+                    <el-input v-model="newEquipment.size" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="重量">
+                    <el-input v-model="newEquipment.weight" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="交货周期">
+                    <el-input v-model="newEquipment.deliveryCycle" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="备注">
+                    <el-input v-model="newEquipment.remark" ></el-input>
+                </el-form-item>
+            </el-form>
+            <div style="text-align: right">
+                <el-button @click="add_upt(newEquipment);makeUnNew()" type="success">提交</el-button>
+            </div>
+        </el-dialog>
+    </div>
+    <el-row style="line-height: 100px">
+        <el-col :offset="1" :span="4">
+            <el-button @click="makeNew(0)" type="success">新增</el-button>
+        </el-col>
+        <el-col :offset="12" :span="4">
+            <el-input v-model="findCondition"></el-input>
+        </el-col>
+        <el-col :span="3">
+            <el-button @click="fin(1)" type="warning">查询</el-button>
+        </el-col>
+    </el-row>
+    <el-table
+            :data="equipments">
+        <el-table-column
+                width="180"
+                prop="id"
+                label="编号">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="name"
+                label="名称">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="type"
+                label="类型">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="model"
+                label="型号">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="size"
+                label="尺寸">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="weight"
+                label="重量">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="deliveryCycle"
+                label="交货周期">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="附件">
+            <template slot-scope="scope">
+                <a href="">查看</a>
+            </template>
+        </el-table-column>
+        <el-table-column
+                prop="remark"
+                label="备注">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="操作"
+                fixed="right">
+            <template slot-scope="scope">
+                <el-button @click="makeNew(scope.row)" type="primary" size="mini">编辑</el-button>
+                <el-button @click="del(scope.row.id)" type="danger" size="mini">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+    <el-pagination
+            layout="prev, pager, next, total"
+            page-size="5"
+            @current-change="fin"
+            :total="tot">
+    </el-pagination>
+</div>
+
+<script>
+    let vm = new Vue({
+        el: '#equipment',
+        data: {
+            newDialog: false,
+            equipments: [],
+            newEquipment: {},
+            tot: 0,
+            findCondition: null,
+            newTit: null,
+            types: [
+                {name: '单体设备'},
+                {name: '成套设备'},
+                {name: '备品备件'}
+            ]
+        },
+        created() {
+            data = {
+                findCondition: null,
+                pageNumber: 0,
+                pageSize: 5,
+            }
+            $.ajax({
+                url: 'http://localhost:8080/equipment/get',
+                type: 'GET',
+                data: data,
+                success(result) {
+                    arr = result.content;
+                    for (var i = 0; i < arr.length; i++) {
+                        vm.equipments.push(arr[i])
+                    }
+                    vm.tot = result.totalElements
+                },
+                error() {
+                    console.log('init equipment error')
+                }
+            })
+        },
+        methods: {
+            makeNew(opt) {
+                this.newDialog = true
+                if (opt === 0) {
+                    this.newTit = '新增'
+                    this.newEquipment = {
+                        name: null,
+                        staff: {
+                            id: null
+                        }
+                    }
+                }
+                else {
+                    this.newTit = '编辑'
+                    this.newEquipment = opt
+                }
+            },
+            makeUnNew() {
+                this.newDialog = false
+            },
+            add_upt(equipment) {
+                $.ajax({
+                    url: 'http://localhost:8080/equipment/save',
+                    type: 'POST',
+                    data: JSON.stringify(equipment),
+                    contentType: "application/json",
+                    success(result) {
+                        vm.$message({
+                            message: '操作成功',
+                            type: 'success'
+                        });
+                        console.log(equipment)
+                    },
+                    error() {
+                        console.log('add or upt error')
+                    }
+                })
+            },
+            fin(pageNumber) {
+                this.equipments = []
+                data= {
+                    findCondition: vm.findCondition,
+                    pageNumber: pageNumber - 1,
+                    pageSize: 5,
+                }
+                $.ajax({
+                    url: 'http://localhost:8080/equipment/get',
+                    type: 'GET',
+                    data: data,
+                    success(result) {
+                        arr = result.content;
+                        for (var i = 0; i < arr.length; i++) {
+                            vm.equipments.push(arr[i])
+                        }
+                        vm.tot = result.totalElements
+                    },
+                    error() {
+                        console.log('find equipment error')
+                    }
+                })
+            },
+            del(id) {
+                this.$alert('确认删除', {
+                    confirmButtonText: '确定',
+                    callback: action => {
+                        $.ajax({
+                            url: 'http://localhost:8080/equipment/delete',
+                            type: 'POST',
+                            data: JSON.stringify(id),
+                            contentType: 'application/json',
+                            success(result) {
+                                vm.$message({
+                                    type: 'error',
+                                    message: '删除成功'
+                                })
+                            },
+                            error() {
+                                console.log('delete equipment error')
+                            }
+                        })
+                    }
+                });
+            }
+        }
+    })
+</script>
+</body>
+</html>

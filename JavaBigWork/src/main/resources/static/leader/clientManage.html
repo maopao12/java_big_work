@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>客户档案管理</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <div style="margin-bottom: 15px;">
+            <el-input v-model="searchKey" placeholder="请输入客户名称" style="width: 200px;" size="small" clearable @clear="loadData"></el-input>
+            <el-button type="primary" size="small" icon="el-icon-search" @click="loadData">查询</el-button>
+            <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增客户</el-button>
+        </div>
+
+        <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+            <el-table-column prop="clientId" label="ID" width="60"></el-table-column>
+            <el-table-column prop="name" label="客户名称"></el-table-column>
+            <el-table-column prop="unit" label="单位"></el-table-column>
+            <el-table-column prop="area.name" label="所属片区" width="120"></el-table-column>
+            <el-table-column prop="industry" label="行业" width="100"></el-table-column>
+            <el-table-column prop="phone" label="电话" width="120"></el-table-column>
+            <el-table-column prop="credit" label="信用评级" width="100">
+                <template slot-scope="scope">
+                    <el-tag :type="scope.row.credit==='高'?'success':(scope.row.credit==='低'?'danger':'warning')">{{ scope.row.credit }}</el-tag>
+                </template>
+            </el-table-column>
+            <el-table-column label="操作" width="180" align="center">
+                <template slot-scope="scope">
+                    <el-button size="mini" type="primary" icon="el-icon-edit" @click="handleEdit(scope.row)">编辑</el-button>
+                    <el-button size="mini" type="danger" icon="el-icon-delete" @click="handleDelete(scope.row.clientId)">删除</el-button>
+                </template>
+            </el-table-column>
+        </el-table>
+
+        <el-pagination
+                style="margin-top: 15px; text-align: center;"
+                @current-change="handlePageChange"
+                :current-page.sync="pi"
+                :page-size="ps"
+                layout="total, prev, pager, next"
+                :total="total">
+        </el-pagination>
+    </el-card>
+
+    <el-dialog :title="formTitle" :visible.sync="dialogVisible" width="50%">
+        <el-form :model="form" label-width="100px">
+            <el-row>
+                <el-col :span="12">
+                    <el-form-item label="客户名称" required>
+                        <el-input v-model="form.name"></el-input>
+                    </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                    <el-form-item label="单位名称">
+                        <el-input v-model="form.unit"></el-input>
+                    </el-form-item>
+                </el-col>
+            </el-row>
+
+            <el-row>
+                <el-col :span="12">
+                    <el-form-item label="所属片区">
+                        <el-select v-model="selectedAreaId" placeholder="请选择片区" style="width: 100%;">
+                            <el-option
+                                    v-for="item in areaList"
+                                    :key="item.id"
+                                    :label="item.name"
+                                    :value="item.id">
+                            </el-option>
+                        </el-select>
+                    </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                    <el-form-item label="行业">
+                        <el-input v-model="form.industry"></el-input>
+                    </el-form-item>
+                </el-col>
+            </el-row>
+
+            <el-row>
+                <el-col :span="12">
+                    <el-form-item label="联系电话">
+                        <el-input v-model="form.phone"></el-input>
+                    </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                    <el-form-item label="信用评级">
+                        <el-select v-model="form.credit" style="width: 100%;">
+                            <el-option label="高" value="高"></el-option>
+                            <el-option label="中" value="中"></el-option>
+                            <el-option label="低" value="低"></el-option>
+                        </el-select>
+                    </el-form-item>
+                </el-col>
+            </el-row>
+
+            <el-form-item label="地区地址">
+                <el-input v-model="form.district"></el-input>
+            </el-form-item>
+            <el-form-item label="客户属性">
+                <el-input v-model="form.attribute" placeholder="例如：长期合作"></el-input>
+            </el-form-item>
+
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="dialogVisible = false">取 消</el-button>
+            <el-button type="primary" @click="save">保 存</el-button>
+        </span>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                tableData: [],
+                total: 0,
+                pi: 1,
+                ps: 8,
+                searchKey: '',
+
+                areaList: [], // 存储所有片区选项
+                selectedAreaId: '', // 临时存储选中的片区ID
+
+                dialogVisible: false,
+                formTitle: '新增客户',
+                form: {
+                    clientId: 0,
+                    name: '',
+                    unit: '',
+                    area: null,
+                    industry: '',
+                    district: '',
+                    attribute: '',
+                    credit: '中',
+                    phone: ''
+                }
+            }
+        },
+        mounted() {
+            this.loadData();
+            this.loadAreas(); // 页面加载时获取片区列表
+        },
+        methods: {
+            // 加载片区列表供下拉框使用
+            loadAreas() {
+                axios.get('/salesArea/getAll').then(res => {
+                    this.areaList = res.data;
+                });
+            },
+            loadData() {
+                this.loading = true;
+                axios.get('/client/get', {
+                    params: {
+                        findCondition: this.searchKey,
+                        pageNumber: this.pi - 1,
+                        pageSize: this.ps
+                    }
+                }).then(res => {
+                    this.tableData = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                });
+            },
+            handlePageChange(val) {
+                this.pi = val;
+                this.loadData();
+            },
+            handleAdd() {
+                this.formTitle = "新增客户";
+                this.selectedAreaId = '';
+                this.form = { clientId: 0, name: '', unit: '', credit: '中' };
+                this.dialogVisible = true;
+            },
+            handleEdit(row) {
+                this.formTitle = "编辑客户";
+                this.form = JSON.parse(JSON.stringify(row));
+                // 回显片区ID
+                this.selectedAreaId = row.area ? row.area.id : '';
+                this.dialogVisible = true;
+            },
+            save() {
+                if(!this.form.name) {
+                    this.$message.warning("请输入客户名称");
+                    return;
+                }
+                // 组装 Area 对象
+                if(this.selectedAreaId) {
+                    // 找到对应的 Area 对象
+                    let areaObj = this.areaList.find(a => a.id === this.selectedAreaId);
+                    this.form.area = areaObj;
+                } else {
+                    this.form.area = null;
+                }
+
+                axios.post('/client/save', this.form).then(res => {
+                    this.$message.success("保存成功");
+                    this.dialogVisible = false;
+                    this.loadData();
+                });
+            },
+            handleDelete(id) {
+                this.$confirm('确定删除该客户吗?', '提示', { type: 'warning' }).then(() => {
+                    axios.post('/client/delete', id, { headers: { 'Content-Type': 'application/json' } })
+                        .then(res => {
+                            this.$message.success("删除成功");
+                            this.loadData();
+                        });
+                });
+            }
+        }
+    })
+</script>
+</body>
+</html>

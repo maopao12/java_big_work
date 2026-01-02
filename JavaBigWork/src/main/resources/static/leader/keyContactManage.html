@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>客户关键人物管理</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+        .el-table .cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <div style="margin-bottom: 15px;">
+            <el-input v-model="searchKey" placeholder="输入姓名搜索" style="width: 200px;" size="small" clearable @clear="loadData"></el-input>
+            <el-button type="primary" size="small" icon="el-icon-search" @click="loadData">查询</el-button>
+            <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增关键人</el-button>
+        </div>
+
+        <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+            <el-table-column prop="name" label="姓名" width="100" fixed></el-table-column>
+            <el-table-column prop="client.name" label="所属客户" width="150" show-overflow-tooltip></el-table-column>
+            <el-table-column prop="gender" label="性别" width="50"></el-table-column>
+            <el-table-column prop="birthday" label="生日" width="100">
+                <template slot-scope="scope">{{ scope.row.birthday ? scope.row.birthday.substring(0,10) : '' }}</template>
+            </el-table-column>
+            <el-table-column prop="post" label="职务" width="100"></el-table-column>
+            <el-table-column prop="maritalStatus" label="婚姻状况" width="80"></el-table-column>
+            <el-table-column prop="hobbies" label="个人爱好" width="120" show-overflow-tooltip></el-table-column>
+            <el-table-column prop="phone" label="电话" width="120"></el-table-column>
+            <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip></el-table-column>
+            <el-table-column prop="isPrimaryContact" label="主要" width="70">
+                <template slot-scope="scope">
+                    <el-tag size="mini" :type="scope.row.isPrimaryContact === '是' ? 'success' : 'info'">{{ scope.row.isPrimaryContact }}</el-tag>
+                </template>
+            </el-table-column>
+            <el-table-column label="操作" width="150" align="center" fixed="right">
+                <template slot-scope="scope">
+                    <el-button size="mini" type="primary" @click="handleEdit(scope.row)">编辑</el-button>
+                    <el-button size="mini" type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+                </template>
+            </el-table-column>
+        </el-table>
+
+        <el-pagination
+                @current-change="handlePageChange"
+                :current-page="pi"
+                :page-size="ps"
+                layout="total, prev, pager, next, jumper"
+                :total="total"
+                style="margin-top: 15px; text-align: center;">
+        </el-pagination>
+    </el-card>
+
+    <el-dialog :title="formTitle" :visible.sync="dialogVisible" width="50%">
+        <el-form :model="form" label-width="100px">
+            <el-form-item label="所属客户">
+                <el-select v-model="selectedClientIndex" placeholder="请选择客户" style="width: 100%;">
+                    <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="index"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-row>
+                <el-col :span="12">
+                    <el-form-item label="姓名">
+                        <el-input v-model="form.name"></el-input>
+                    </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                    <el-form-item label="性别">
+                        <el-radio-group v-model="form.gender">
+                            <el-radio label="男">男</el-radio>
+                            <el-radio label="女">女</el-radio>
+                        </el-radio-group>
+                    </el-form-item>
+                </el-col>
+            </el-row>
+            <el-row>
+                <el-col :span="12">
+                    <el-form-item label="出生日期">
+                        <el-date-picker v-model="form.birthday" type="date" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+                    </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                    <el-form-item label="婚姻状况">
+                        <el-select v-model="form.maritalStatus" placeholder="请选择" style="width: 100%;">
+                            <el-option label="未知" value="未知"></el-option>
+                            <el-option label="未婚" value="未婚"></el-option>
+                            <el-option label="已婚" value="已婚"></el-option>
+                            <el-option label="离异" value="离异"></el-option>
+                        </el-select>
+                    </el-form-item>
+                </el-col>
+            </el-row>
+            <el-row>
+                <el-col :span="12">
+                    <el-form-item label="职务">
+                        <el-input v-model="form.post"></el-input>
+                    </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                    <el-form-item label="直接上级">
+                        <el-input v-model="form.superior"></el-input>
+                    </el-form-item>
+                </el-col>
+            </el-row>
+
+            <el-form-item label="个人爱好">
+                <el-input v-model="form.hobbies" placeholder="例如：高尔夫、钓鱼"></el-input>
+            </el-form-item>
+
+            <el-form-item label="联系电话">
+                <el-input v-model="form.phone"></el-input>
+            </el-form-item>
+
+            <el-form-item label="备注">
+                <el-input type="textarea" v-model="form.remark" rows="2"></el-input>
+            </el-form-item>
+
+            <el-form-item label="主要联系人">
+                <el-switch v-model="form.isPrimaryContact" active-value="是" inactive-value="否"></el-switch>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="dialogVisible = false">取 消</el-button>
+            <el-button type="primary" @click="save">确 定</el-button>
+        </span>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                tableData: [],
+                total: 0,
+                pi: 1, ps: 8,
+                searchKey: '',
+                dialogVisible: false,
+                formTitle: '新增关键人',
+
+
+                form: {
+                    id: 0,
+                    name: '',
+                    gender: '男',
+                    birthday: '',
+                    post: '未知',
+                    maritalStatus: '未知',
+                    hobbies: '未知',
+                    remark: '未知',
+                    superior: '',
+                    phone: '',
+                    isPrimaryContact: '否',
+                    client: null
+                },
+
+                clientList: [],
+                selectedClientIndex: null
+            }
+        },
+        mounted() {
+            this.loadData();
+            this.loadClients();
+        },
+        methods: {
+            loadData() {
+                this.loading = true;
+                axios.get('/keyContact/get', {
+                    params: { findCondition: this.searchKey, pageNumber: this.pi - 1, pageSize: this.ps }
+                }).then(res => {
+                    this.tableData = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                });
+            },
+            loadClients() {
+                axios.post('/client/getAll').then(res => {
+                    this.clientList = res.data;
+                });
+            },
+            handlePageChange(val) {
+                this.pi = val;
+                this.loadData();
+            },
+            handleAdd() {
+                this.formTitle = "新增关键人";
+                // 新增时，设置默认值
+                this.form = {
+                    id: 0,
+                    name: '',
+                    gender: '男',
+                    birthday: '',
+                    post: '未知',
+                    maritalStatus: '未知',
+                    hobbies: '未知',
+                    remark: '未知',
+                    superior: '',
+                    phone: '',
+                    isPrimaryContact: '否',
+                    client: null
+                };
+                this.selectedClientIndex = null;
+                this.dialogVisible = true;
+                this.loadClients();
+            },
+            handleEdit(row) {
+                this.formTitle = "编辑关键人";
+                this.form = JSON.parse(JSON.stringify(row));
+                this.dialogVisible = true;
+                if (row.client) {
+                    this.selectedClientIndex = this.clientList.findIndex(c => c.clientId === row.client.clientId);
+                } else {
+                    this.selectedClientIndex = null;
+                }
+            },
+            save() {
+                if(this.selectedClientIndex === null || this.selectedClientIndex === -1) {
+                    this.$message.warning("请选择所属客户");
+                    return;
+                }
+
+                // 空值校验或填充默认值
+                if(!this.form.post) this.form.post = '未知';
+                if(!this.form.maritalStatus) this.form.maritalStatus = '未知';
+                if(!this.form.hobbies) this.form.hobbies = '未知';
+                if(!this.form.remark) this.form.remark = '未知';
+
+                this.form.client = this.clientList[this.selectedClientIndex];
+
+                axios.post('/keyContact/save', this.form).then(res => {
+                    if(res.data === 'ok') {
+                        this.$message.success("保存成功");
+                        this.dialogVisible = false;
+                        this.loadData();
+                    } else {
+                        this.$message.error(res.data);
+                    }
+                });
+            },
+            handleDelete(id) {
+                this.$confirm('确定删除该联系人吗?', '提示', { type: 'warning' }).then(() => {
+                    axios.post('/keyContact/delete', id, { headers: { 'Content-Type': 'application/json' } })
+                        .then(res => {
+                            if(res.data === 'ok') {
+                                this.$message.success("删除成功");
+                                this.loadData();
+                            } else {
+                                this.$message.error("删除失败");
+                            }
+                        });
+                });
+            }
+        }
+    })
+</script>
+</body>
+</html>

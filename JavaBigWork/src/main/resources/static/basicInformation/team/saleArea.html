@@ -1,0 +1,251 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+    <link rel="stylesheet" href="../../lib/index.css">
+    <script src="../../lib/vue.js"></script>
+    <script src="../../lib/index.js"></script>
+    <script src="../../lib/axios.js"></script>
+    <script src="../../lib/jquery.js"></script>
+
+    <link rel="stylesheet" href="salesArea.css">
+</head>
+<body>
+<div id="salesArea">
+    <div class="dialogs">
+        <el-dialog
+                width="30%"
+                :visible.sync="newDialog"
+                :title="newTit">
+            <el-form
+                    label-position="right"
+                    label-width="120px">
+                <el-form-item
+                        label="名称">
+                    <el-input v-model="newSalesArea.name" ></el-input>
+                </el-form-item>
+                <el-form-item
+                        label="上级部门">
+                    <el-select v-model="newSalesArea.superiorDepartment" placeholder="请选择">
+                        <el-option
+                                v-for="item in superiorDepartments"
+                                :key="item.name"
+                                :label="item.name"
+                                :value="item.name">
+                        </el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item
+                        label="创建时间">
+                    <el-date-picker
+                            type="date" placeholder="请选择"
+                            v-model="newSalesArea.createTime">
+                    </el-date-picker>
+                </el-form-item>
+                <el-form-item
+                        label="备注">
+                    <el-input v-model="newSalesArea.remark" ></el-input>
+                </el-form-item>
+            </el-form>
+            <div style="text-align: right">
+                <el-button @click="add_upt(newSalesArea);makeUnNew()" type="success">提交</el-button>
+            </div>
+        </el-dialog>
+    </div>
+    <el-row style="line-height: 100px">
+        <el-col :offset="1" :span="4">
+            <el-button @click="makeNew(0)" type="success">新增</el-button>
+        </el-col>
+        <el-col :offset="12" :span="4">
+            <el-input v-model="findCondition"></el-input>
+        </el-col>
+        <el-col :span="3">
+            <el-button @click="fin(1)" type="warning">查询</el-button>
+        </el-col>
+    </el-row>
+
+    <el-table
+            :data="salesAreas">
+        <el-table-column
+                width="180"
+                prop="id"
+                label="编号">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="name"
+                label="名称">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="superiorDepartment"
+                label="上级部门">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                prop="staff.name"
+                label="片区负责人">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="创建时间">
+            <template slot-scope="scope">
+                <el-date-picker
+                        style="width: 130px"
+                        disabled="true"
+                        type="date"
+                        size="mini"
+                        v-model="scope.row.createTime">
+                </el-date-picker>
+            </template>
+        </el-table-column>
+        <el-table-column
+                prop="remark"
+                label="备注">
+        </el-table-column>
+        <el-table-column
+                width="180"
+                label="操作"
+                fixed="right">
+            <template slot-scope="scope">
+                <el-button @click="makeNew(scope.row)" type="primary" size="mini">编辑</el-button>
+                <el-button @click="del(scope.row.id)" type="danger" size="mini">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+    <el-pagination
+            layout="prev, pager, next, total"
+            page-size="5"
+            @current-change="fin"
+            :total="tot">
+    </el-pagination>
+</div>
+
+<script>
+    let vm = new Vue({
+        el: '#salesArea',
+        data: {
+            newDialog: false,
+            salesAreas: [],
+            newSalesArea: {staff: {id: null}},
+            tot: 0,
+            findCondition: null,
+            newTit: null,
+            superiorDepartments: [
+                {name: '成套处'},
+                {name: '外贸处'},
+                {name: '销售处'}
+            ]
+        },
+        created() {
+            data = {
+                findCondition: null,
+                pageNumber: 0,
+                pageSize: 5,
+            }
+            $.ajax({
+                url: 'http://localhost:8080/salesArea/get',
+                type: 'GET',
+                data: data,
+                success(result) {
+                    arr = result.content;
+                    for (var i = 0; i < arr.length; i++) {
+                        vm.salesAreas.push(arr[i])
+                    }
+                    vm.tot = result.totalElements
+                },
+                error() {
+                    console.log('init salesArea error')
+                }
+            })
+        },
+        methods: {
+            makeNew(opt) {
+                this.newDialog = true
+                if (opt === 0) {
+                    this.newTit = '新增'
+                    this.newSalesArea = {
+                        name: null,
+                        staff: {
+                            id: null
+                        }
+                    }
+                }
+                else {
+                    this.newTit = '编辑'
+                    this.newSalesArea = opt
+                }
+            },
+            makeUnNew() {
+                this.newDialog = false
+            },
+            add_upt(salesArea) {
+                $.ajax({
+                    url: 'http://localhost:8080/salesArea/save',
+                    type: 'POST',
+                    data: JSON.stringify(salesArea),
+                    contentType: "application/json",
+                    success(result) {
+                        vm.$message({
+                            message: '操作成功',
+                            type: 'success'
+                        });
+                        console.log(salesArea)
+                    },
+                    error() {
+                        console.log('add or upt error')
+                    }
+                })
+            },
+            fin(pageNumber) {
+                this.salesAreas = []
+                data= {
+                    findCondition: vm.findCondition,
+                    pageNumber: pageNumber - 1,
+                    pageSize: 5,
+                }
+                $.ajax({
+                    url: 'http://localhost:8080/salesArea/get',
+                    type: 'GET',
+                    data: data,
+                    success(result) {
+                        arr = result.content;
+                        for (var i = 0; i < arr.length; i++) {
+                            vm.salesAreas.push(arr[i])
+                        }
+                        vm.tot = result.totalElements
+                    },
+                    error() {
+                        console.log('find salesArea error')
+                    }
+                })
+            },
+            del(id) {
+                this.$alert('确认删除', {
+                    confirmButtonText: '确定',
+                    callback: action => {
+                        $.ajax({
+                            url: 'http://localhost:8080/salesArea/delete',
+                            type: 'POST',
+                            data: JSON.stringify(id),
+                            contentType: 'application/json',
+                            success(result) {
+                                vm.$message({
+                                    type: 'error',
+                                    message: '删除成功'
+                                })
+                            },
+                            error() {
+                                console.log('delete salesArea error')
+                            }
+                        })
+                    }
+                });
+            }
+        }
+    })
+</script>
+</body>
+</html>

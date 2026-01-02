@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>管理员控制台</title>
+    <link rel="stylesheet" href="../lib/index.css">
+    <script src="../lib/vue.js"></script>
+    <script src="../lib/index.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+
+    <style>
+        html, body, #app, .el-container { height: 100%; margin: 0; padding: 0; }
+        .el-header { background-color: #333; color: #fff; line-height: 60px; font-size: 20px; font-weight: bold; }
+        iframe { border: none; }
+        /* 侧边栏样式微调 */
+        .el-menu { border-right: none; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-container>
+        <el-aside width="220px" style="background-color: #545c64">
+            <el-menu
+                    :default-active="activeIndex"
+                    background-color="#545c64"
+                    text-color="#fff"
+                    active-text-color="#ffd04b"
+                    @select="handleSelect">
+
+                <div style="height: 60px; line-height: 60px; text-align: center; color: white; font-weight: bold; background: #434a50;">CRM 管理系统</div>
+
+                <el-menu-item index="0">
+                    <i class="el-icon-s-data"></i>
+                    <span slot="title">数据分析</span>
+                </el-menu-item>
+
+                <el-menu-item index="1">
+                    <i class="el-icon-user-solid"></i>
+                    <span slot="title">客户来访管理</span>
+                </el-menu-item>
+
+                <el-menu-item index="2">
+                    <i class="el-icon-s-opportunity"></i>
+                    <span slot="title">销售机会管理</span>
+                </el-menu-item>
+
+                <el-menu-item index="3">
+                    <i class="el-icon-box"></i>
+                    <span slot="title">产品管理</span>
+                </el-menu-item>
+
+                <el-menu-item index="4">
+                    <i class="el-icon-money"></i>
+                    <span slot="title">销售报价管理</span>
+                </el-menu-item>
+
+                <el-menu-item index="5">
+                    <i class="el-icon-document-checked"></i>
+                    <span slot="title">投标管理</span>
+                </el-menu-item>
+
+                <el-menu-item index="6">
+                    <i class="el-icon-map-location"></i>
+                    <span slot="title">销售片区管理</span>
+                </el-menu-item>
+
+                <el-menu-item index="7">
+                    <i class="el-icon-office-building"></i>
+                    <span slot="title">客户档案管理</span>
+                </el-menu-item>
+
+                <el-menu-item index="8">
+                    <i class="el-icon-notebook-2"></i>
+                    <span slot="title">合同管理</span>
+                </el-menu-item>
+
+                <el-menu-item index="9">
+                    <i class="el-icon-s-custom"></i>
+                    <span slot="title">用户注册与管理</span>
+                </el-menu-item>
+
+                <el-menu-item index="11">
+                    <i class="el-icon-s-custom"></i>
+                    <span slot="title">客户关键人物</span>
+                </el-menu-item>
+
+                <el-menu-item index="10">
+                    <i class="el-icon-switch-button"></i>
+                    <span slot="title">退出系统</span>
+                </el-menu-item>
+            </el-menu>
+        </el-aside>
+
+        <el-container>
+            <el-header>
+                <span>欢迎您，管理员</span>
+                <span style="float: right; font-size: 14px;">{{ currentDate }}</span>
+            </el-header>
+            <el-main style="padding: 0;">
+                <iframe :src="srcPath" style="width: 100%; height: 100%;"></iframe>
+            </el-main>
+        </el-container>
+    </el-container>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                // 默认激活 "数据驾驶舱" (index=0)
+                activeIndex: '0',
+                // 默认显示页面
+                srcPath: '/leader/welcome.html',
+                currentDate: new Date().toLocaleDateString(),
+
+
+                iframe_src: [
+                    "/4_2saleManage/clientVisitManage.html",     // 1
+                    "/4_2saleManage/saleChanceManage_new.html",      // 2
+                    "/4_2saleManage/adminProduct.html",          // 3
+                    "/4_2saleManage/salesGivePriceManage.html",  // 4
+                    "/4_2saleManage/bidManage.html",             // 5
+                    "/leader/salesAreaManage_new.html",              // 6
+                    "/leader/clientManage.html",                 // 7
+                    "/leader/contractManage.html",               // 8
+                    "/leader/userManage.html",                   // 9
+                    "",                                          // 10 (退出)
+                    "/leader/keyContactManage.html"              // 11
+                ]
+            }
+        },
+        methods: {
+            handleSelect(key) {
+                if (key == '10') { // 退出系统
+                    this.$confirm('确定要退出系统吗?', '提示', { type: 'warning' }).then(() => {
+                        window.location.href = '/logout';
+                    }).catch(() => {});
+                }
+                else if (key == '0') { // 数据驾驶舱
+                    this.activeIndex = key;
+                    this.srcPath = '/leader/welcome.html';
+                }
+                else { // 其他业务页面
+                    this.activeIndex = key;
+                    let idx = parseInt(key) - 1;
+                    if (this.iframe_src[idx]) {
+                        this.srcPath = this.iframe_src[idx];
+                    }
+                }
+            }
+        }
+    });
+</script>
+</body>
+</html>

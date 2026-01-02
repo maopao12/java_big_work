@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>我的销售机会</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>body { margin: 10px; background-color: #fff; }</style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <el-tabs v-model="activeTab" @tab-click="handleTabClick">
+
+            <el-tab-pane label="我的项目" name="my">
+                <div style="margin-bottom: 15px;">
+                    <el-input v-model="searchKey" placeholder="机会主题" style="width: 200px;" size="small" clearable @clear="loadMyData"></el-input>
+                    <el-button type="primary" size="small" icon="el-icon-search" @click="loadMyData">查询</el-button>
+                </div>
+                <el-table :data="myData" border stripe style="width: 100%" v-loading="loading">
+                    <el-table-column prop="name" label="机会主题"></el-table-column>
+                    <el-table-column prop="client.name" label="客户"></el-table-column>
+                    <el-table-column prop="area.name" label="片区"></el-table-column>
+                    <el-table-column prop="state" label="状态" width="120">
+                        <template slot-scope="scope">
+                            <el-tag :type="scope.row.state === '已完成' ? 'success' : 'primary'">{{ scope.row.state }}</el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="操作" width="150" align="center">
+                        <template slot-scope="scope">
+                            <el-button v-if="scope.row.state !== '已完成'" size="mini" type="success" icon="el-icon-check" @click="handleComplete(scope.row)">完成项目</el-button>
+                            <span v-else style="color:#67C23A"><i class="el-icon-circle-check"></i> 已归档</span>
+                        </template>
+                    </el-table-column>
+                </el-table>
+                <el-pagination @current-change="handlePageChange" :current-page="pi" :page-size="ps" layout="total, prev, pager, next, jumper" :total="total" style="margin-top: 15px; text-align: center;"></el-pagination>
+            </el-tab-pane>
+
+            <el-tab-pane label="暂定项目 (机会池)" name="pool">
+                <span slot="label">机会池 <el-badge :value="poolData.length" class="item" v-if="poolData.length>0"></el-badge></span>
+                <el-alert title="以下是'待分配'的项目，您可以点击报名，管理员审核后将指派给您" type="info" show-icon :closable="false" style="margin-bottom:10px;"></el-alert>
+
+                <el-table :data="poolData" border stripe style="width: 100%" v-loading="loading">
+                    <el-table-column prop="name" label="机会主题"></el-table-column>
+                    <el-table-column prop="client.name" label="客户"></el-table-column>
+                    <el-table-column prop="area.name" label="片区"></el-table-column>
+                    <el-table-column label="操作" width="150" align="center">
+                        <template slot-scope="scope">
+                            <el-button v-if="!isSignedUp(scope.row.id)" size="mini" type="warning" icon="el-icon-thumb" @click="handleSignup(scope.row)">报名参与</el-button>
+                            <el-tag v-else type="info" effect="plain"><i class="el-icon-check"></i> 已报名</el-tag>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </el-tab-pane>
+        </el-tabs>
+    </el-card>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false, activeTab: 'my',
+                myData: [], poolData: [],
+                total: 0, pi: 1, ps: 8, searchKey: '',
+                // 【新增】存储我已报名的项目ID
+                mySignupIds: []
+            }
+        },
+        mounted() {
+            this.loadMyData();
+            this.loadPool();
+            this.loadMySignups(); // 加载报名记录
+        },
+        methods: {
+            handleTabClick(tab) {
+                if(tab.name === 'my') this.loadMyData();
+                else {
+                    this.loadPool();
+                    this.loadMySignups(); // 切换时也刷新一下报名状态
+                }
+            },
+            // 获取已报名ID列表
+            loadMySignups() {
+                axios.get('/getMySignupIds').then(res => {
+                    this.mySignupIds = res.data || [];
+                });
+            },
+            // 判断是否已报名
+            isSignedUp(projectId) {
+                return this.mySignupIds.includes(projectId);
+            },
+
+            loadMyData() {
+                this.loading = true;
+                let params = new URLSearchParams();
+                params.append('pi', this.pi); params.append('ps', this.ps);
+                params.append('nameKey', this.searchKey);
+                params.append('type', 'my');
+                axios.post('/findPageProjectChanceByKey', params).then(res => {
+                    this.myData = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                });
+            },
+            loadPool() {
+                let params = new URLSearchParams();
+                params.append('pi', 1); params.append('ps', 100);
+                params.append('type', 'pending');
+                axios.post('/findPageProjectChanceByKey', params).then(res => {
+                    this.poolData = res.data.content;
+                });
+            },
+            handleComplete(row) {
+                this.$confirm('确认将该项目标记为已完成吗?', '提示', { type: 'success' }).then(() => {
+                    axios.post('/completeProject', row.id, {headers:{'Content-Type':'application/json'}}).then(res => {
+                        if(res.data === 'ok') {
+                            this.$message.success("项目已完成");
+                            this.loadMyData();
+                        } else {
+                            this.$message.error(res.data);
+                        }
+                    });
+                });
+            },
+            handleSignup(row) {
+                this.$confirm('确定报名参与该项目吗?', '提示', { type: 'info' }).then(() => {
+                    axios.post('/signupProject', row.id, {headers:{'Content-Type':'application/json'}}).then(res => {
+                        if(res.data === 'ok') {
+                            this.$message.success("报名成功，请等待管理员分配");
+                            // 刷新状态
+                            this.loadMySignups();
+                        } else {
+                            this.$message.warning(res.data);
+                        }
+                    });
+                });
+            },
+            handlePageChange(val) { this.pi = val; this.loadMyData(); }
+        }
+    })
+</script>
+</body>
+</html>

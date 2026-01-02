@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>销售片区管理</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <div style="margin-bottom: 15px;">
+            <el-input v-model="searchKey" placeholder="请输入片区名称搜索" style="width: 200px;" size="small" clearable @clear="loadData"></el-input>
+            <el-button type="primary" size="small" icon="el-icon-search" @click="loadData">查询</el-button>
+            <el-button type="success" size="small" icon="el-icon-plus" @click="handleAdd" style="float: right;">新增片区</el-button>
+        </div>
+
+        <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
+            <el-table-column prop="name" label="片区名称"></el-table-column>
+            <el-table-column prop="superiorDepartment" label="上级部门"></el-table-column>
+
+            <el-table-column label="片区负责人" width="150">
+                <template slot-scope="scope">
+                    <el-tag v-if="scope.row.principal" size="medium">{{ scope.row.principal.name }}</el-tag>
+                    <span v-else style="color:#999">未指定</span>
+                </template>
+            </el-table-column>
+
+            <el-table-column prop="createTime" label="创建日期" width="120">
+                <template slot-scope="scope">{{ scope.row.createTime ? scope.row.createTime.substring(0,10) : '' }}</template>
+            </el-table-column>
+            <el-table-column prop="remark" label="备注" show-overflow-tooltip></el-table-column>
+
+            <el-table-column label="操作" width="180" align="center">
+                <template slot-scope="scope">
+                    <el-button size="mini" type="primary" icon="el-icon-edit" @click="handleEdit(scope.row)">编辑</el-button>
+                    <el-button size="mini" type="danger" icon="el-icon-delete" @click="handleDelete(scope.row.id)">删除</el-button>
+                </template>
+            </el-table-column>
+        </el-table>
+
+        <el-pagination
+                @current-change="handlePageChange"
+                :current-page="pi"
+                :page-size="ps"
+                layout="total, prev, pager, next, jumper"
+                :total="total"
+                style="margin-top: 15px; text-align: center;">
+        </el-pagination>
+    </el-card>
+
+    <el-dialog :title="formTitle" :visible.sync="dialogVisible" width="40%">
+        <el-form :model="form" label-width="100px">
+            <el-form-item label="片区名称">
+                <el-input v-model="form.name"></el-input>
+            </el-form-item>
+            <el-form-item label="上级部门">
+                <el-select v-model="form.superiorDepartment" placeholder="请选择" style="width: 100%;">
+                    <el-option label="销售部" value="销售部"></el-option>
+                    <el-option label="成套处" value="成套处"></el-option>
+                    <el-option label="外贸处" value="外贸处"></el-option>
+                </el-select>
+            </el-form-item>
+
+            <el-form-item label="片区负责人">
+                <el-select v-model="selectedStaffId" filterable placeholder="请选择负责人" style="width: 100%;">
+                    <el-option v-for="item in staffList" :key="item.id" :label="item.name + ' (' + item.post + ')'" :value="item.id"></el-option>
+                </el-select>
+            </el-form-item>
+
+            <el-form-item label="创建时间">
+                <el-date-picker v-model="form.createTime" type="date" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="备注">
+                <el-input type="textarea" v-model="form.remark"></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+            <el-button @click="dialogVisible = false">取 消</el-button>
+            <el-button type="primary" @click="save">确 定</el-button>
+        </span>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                tableData: [],
+                total: 0, pi: 1, ps: 8, searchKey: '',
+                dialogVisible: false, formTitle: '',
+                form: { id: 0, name: '', superiorDepartment: '销售部', createTime: new Date(), remark: '', principal: null },
+
+                // 员工列表数据
+                staffList: [],
+                selectedStaffId: null
+            }
+        },
+        mounted() {
+            this.loadData();
+            this.loadStaff(); // 加载员工列表
+        },
+        methods: {
+            loadData() {
+                this.loading = true;
+                axios.get('/salesArea/get', {
+                    params: { findCondition: this.searchKey, pageNumber: this.pi - 1, pageSize: this.ps }
+                }).then(res => {
+                    this.tableData = res.data.content;
+                    this.total = res.data.totalElements;
+                    this.loading = false;
+                });
+            },
+            // 加载所有员工供选择
+            loadStaff() {
+                axios.get('/staff/getAll').then(res => {
+                    this.staffList = res.data;
+                });
+            },
+            handlePageChange(val) {
+                this.pi = val;
+                this.loadData();
+            },
+            handleAdd() {
+                this.formTitle = "新增片区";
+                this.form = { id: 0, name: '', superiorDepartment: '销售部', createTime: new Date(), remark: '', principal: null };
+                this.selectedStaffId = null;
+                this.dialogVisible = true;
+            },
+            handleEdit(row) {
+                this.formTitle = "编辑片区";
+                this.form = JSON.parse(JSON.stringify(row));
+                // 回显负责人ID
+                if(row.principal) {
+                    this.selectedStaffId = row.principal.id;
+                } else {
+                    this.selectedStaffId = null;
+                }
+                this.dialogVisible = true;
+            },
+            save() {
+                if(!this.form.name) {
+                    this.$message.warning("请输入片区名称");
+                    return;
+                }
+
+                // 封装负责人对象
+                if(this.selectedStaffId) {
+                    this.form.principal = { id: this.selectedStaffId };
+                } else {
+                    this.form.principal = null;
+                }
+
+                axios.post('/salesArea/save', this.form).then(res => {
+                    if(res.data === 'ok') {
+                        this.$message.success("保存成功");
+                        this.dialogVisible = false;
+                        this.loadData();
+                    } else {
+                        this.$message.error(res.data);
+                    }
+                });
+            },
+            handleDelete(id) {
+                this.$confirm('确定删除该片区吗?', '提示', { type: 'warning' }).then(() => {
+                    axios.post('/salesArea/delete', id, { headers: { 'Content-Type': 'application/json' } })
+                        .then(res => {
+                            if(res.data === 'ok') {
+                                this.$message.success("删除成功");
+                                this.loadData();
+                            } else {
+                                this.$message.error(res.data);
+                            }
+                        });
+                });
+            }
+        }
+    })
+</script>
+</body>
+</html>

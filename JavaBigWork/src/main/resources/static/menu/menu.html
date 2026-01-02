@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>菜单管理</title>
+    <link rel="stylesheet" href="../lib/index.css">
+    <script src="../lib/vue.js"></script>
+    <script src="../lib/index.js"></script>
+    <script src="../lib/axios.js"></script>
+    <style>html, body, #app { height: 100%; margin: 0; }</style>
+</head>
+<body>
+<div id="app">
+    <el-container style="height: 100%;">
+        <el-aside width="200px" style="background-color: #545c64">
+            <el-menu @select="handleSelect" background-color="#545c64" text-color="#fff" active-text-color="#ffd04b">
+                <el-submenu index="1">
+                    <template slot="title"><i class="el-icon-menu"></i>基本信息管理</template>
+                    <el-menu-item index="1-1">客户管理</el-menu-item>
+                    <el-menu-item index="1-2">销售人员管理</el-menu-item>
+                    <el-menu-item index="1-3">销售片区管理</el-menu-item>
+                    <el-menu-item index="1-4">产品管理</el-menu-item>
+                </el-submenu>
+                <el-menu-item index="2"><i class="el-icon-document"></i>合同管理</el-menu-item>
+                <el-menu-item index="3"><i class="el-icon-switch-button"></i>退出登录</el-menu-item>
+            </el-menu>
+        </el-aside>
+        <el-main style="padding: 0;">
+            <iframe :src="currentSrc" style="width: 100%; height: 100%; border: none;"></iframe>
+        </el-main>
+    </el-container>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            currentSrc: '/basicInformation/customer/customer.html', // 默认页
+            urls: {
+                '1-1': '/basicInformation/customer/customer.html',
+                '1-2': '/basicInformation/team/staff.html',
+                '1-3': '/basicInformation/team/saleArea.html',
+                '1-4': '/basicInformation/equipment/equipment.html',
+                '2':   '/contact/contact.html'
+            }
+        },
+        methods: {
+            handleSelect(key) {
+                if (key === '3') {
+                    this.$confirm('确认退出?', '提示').then(() => {
+                        axios.post("/removeSession").finally(() => {
+                            window.top.location.href = '/login/login.html';
+                        });
+                    });
+                } else if (this.urls[key]) {
+                    this.currentSrc = this.urls[key];
+                }
+            }
+        }
+    })
+</script>
+</body>
+</html>

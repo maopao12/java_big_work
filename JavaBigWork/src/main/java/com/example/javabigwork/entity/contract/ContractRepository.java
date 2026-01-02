@@ -1,0 +1,18 @@
+package com.example.javabigwork.contract;
+
+import com.example.javabigwork.entity.contract.Contract;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+public interface ContractRepository extends JpaRepository<Contract, Integer> {
+
+
+    @Query(value = "select c from Contract c where c.name like :findCondition and (:state is null or c.state = :state)")
+    Page<Contract> findByConditionAndState(String findCondition, Integer state, Pageable pageable);
+
+
+    @Query(value = "select c from Contract c where c.name like :findCondition and c.principal.id = :staffId")
+    Page<Contract> findByStaffId(String findCondition, int staffId, Pageable pageable);
+}

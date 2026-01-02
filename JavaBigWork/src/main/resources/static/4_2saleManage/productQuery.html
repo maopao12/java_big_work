@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>产品查询</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 10px; background-color: #fff; }
+        .filter-item { margin-right: 10px; width: 150px; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card shadow="never">
+        <div style="margin-bottom: 15px;">
+            <el-input v-model="nameKey" placeholder="产品名称" class="filter-item" size="small" clearable></el-input>
+            <el-input v-model="typeKey" placeholder="类型" class="filter-item" size="small" clearable></el-input>
+            <el-input v-model="departmentKey" placeholder="所属部门" class="filter-item" size="small" clearable></el-input>
+
+            <el-button type="primary" size="small" icon="el-icon-search" @click="find">查询</el-button>
+            <el-button size="small" icon="el-icon-refresh" @click="reset">重置</el-button>
+        </div>
+
+        <el-table :data="PageData.content" stripe style="width: 100%" border v-loading="loading">
+            <el-table-column label="ID" prop="id" width="60"></el-table-column>
+            <el-table-column label="名称" prop="name"></el-table-column>
+            <el-table-column label="型号" prop="model" width="100"></el-table-column>
+            <el-table-column label="类型" prop="type" width="100">
+                <template slot-scope="scope">
+                    <el-tag size="mini">{{ scope.row.type }}</el-tag>
+                </template>
+            </el-table-column>
+            <el-table-column label="价格" prop="price" width="100"></el-table-column>
+            <el-table-column label="库存" prop="num" width="80"></el-table-column>
+            <el-table-column label="部门" prop="department" width="100"></el-table-column>
+            <el-table-column label="交货周期" prop="deliveryCycle"></el-table-column>
+            <el-table-column label="备注" prop="remark" show-overflow-tooltip></el-table-column>
+
+        </el-table>
+
+        <el-pagination
+                @current-change="changeNowPage"
+                :current-page.sync="pi"
+                :page-size="parseInt(ps)"
+                layout="total, prev, pager, next, jumper"
+                :total="PageData.totalElements"
+                style="margin-top: 15px; text-align: center;">
+        </el-pagination>
+    </el-card>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                PageData: { content: [], totalElements: 0 },
+                pi: 1, ps: 8,
+                nameKey: "", typeKey: "", departmentKey: ""
+            }
+        },
+        mounted() { this.find(); },
+        methods: {
+            find() {
+                this.loading = true;
+                let params = new URLSearchParams();
+                params.append('pi', this.pi);
+                params.append('ps', this.ps);
+                params.append('nameKey', this.nameKey);
+                params.append('typeKey', this.typeKey);
+                params.append('departmentKey', this.departmentKey);
+                params.append('priceKey1', ''); params.append('priceKey2', ''); params.append('numKey1', ''); params.append('numKey2', '');
+                axios.post("/equipment/findPageEquipmentByKey", params).then(res => { this.PageData = res.data; this.loading = false; });
+            },
+            reset() { this.nameKey = ""; this.typeKey = ""; this.departmentKey = ""; this.find(); },
+            changeNowPage(newpage) { this.pi = newpage; this.find(); }
+        }
+    });
+</script>
+</body>
+</html>
