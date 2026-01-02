@@ -15,7 +15,7 @@ public interface ContractRepository extends JpaRepository<Contract, Integer> {
     @Query(value = "select c from Contract c where c.name like :findCondition and c.principal.id = :staffId")
     Page<Contract> findByStaffId(String findCondition, int staffId, Pageable pageable);
 
-    // 【新增】根据关键人物ID查询关联合同
+    // 【新增】查询某关键人物关联的合同
     @Query("select c from Contract c where c.keyContact.id = ?1")
     List<Contract> findByKeyContactId(int contactId);
 }

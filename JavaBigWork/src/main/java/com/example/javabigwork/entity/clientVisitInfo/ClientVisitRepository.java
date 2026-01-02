@@ -17,7 +17,7 @@ public interface ClientVisitRepository extends JpaRepository<ClientVisitInfo, In
     @Query("select c from ClientVisitInfo c where (:clientName is null or :clientName = '' or c.client.name like %:clientName%) and c.liaisonMan.id = :staffId")
     Page<ClientVisitInfo> findByStaffId(String clientName, int staffId, Pageable pageable);
 
-    // 【新增】根据关键人物ID查询关联记录
+    // 【新增】查询某关键人物关联的来访记录
     @Query("select c from ClientVisitInfo c where c.keyContact.id = ?1")
     List<ClientVisitInfo> findByKeyContactId(int contactId);
 }

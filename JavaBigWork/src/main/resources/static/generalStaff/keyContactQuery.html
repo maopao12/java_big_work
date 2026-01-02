@@ -7,12 +7,7 @@
     <script src="https://cdn.jsdelivr.net/npm/vue@2.5.17/dist/vue.js"></script>
     <script src="https://unpkg.com/element-ui/lib/index.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-    <script src="../lib/auth.js"></script>
-    <style>
-        body { margin: 10px; background-color: #fff; }
-        .el-table .cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .empty-text { text-align: center; color: #909399; padding: 20px; }
-    </style>
+    <style> body { margin: 10px; background-color: #fff; } .el-table .cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .empty-text {text-align: center; color: #999; padding: 20px;} </style>
 </head>
 <body>
 <div id="app">
@@ -21,7 +16,6 @@
             <el-input v-model="searchKey" placeholder="输入姓名或客户名搜索" style="width: 250px;" size="small" clearable @clear="loadData"></el-input>
             <el-button type="primary" size="small" icon="el-icon-search" @click="loadData">查询</el-button>
         </div>
-
         <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
             <el-table-column prop="name" label="姓名" width="100" fixed></el-table-column>
             <el-table-column prop="client.name" label="所属客户" width="150" show-overflow-tooltip></el-table-column>
@@ -29,17 +23,14 @@
             <el-table-column prop="post" label="职务" width="100"></el-table-column>
             <el-table-column prop="phone" label="电话" width="120"></el-table-column>
             <el-table-column prop="isPrimaryContact" label="主要" width="70">
-                <template slot-scope="scope">
-                    <el-tag size="mini" :type="scope.row.isPrimaryContact === '是' ? 'success' : 'info'">{{ scope.row.isPrimaryContact }}</el-tag>
-                </template>
+                <template slot-scope="scope"><el-tag size="mini" :type="scope.row.isPrimaryContact === '是' ? 'success' : 'info'">{{ scope.row.isPrimaryContact }}</el-tag></template>
             </el-table-column>
             <el-table-column label="操作" width="120" align="center" fixed="right">
                 <template slot-scope="scope">
-                    <el-button size="mini" icon="el-icon-search" @click="handleViewRelated(scope.row)">关联记录</el-button>
+                    <el-button size="mini" icon="el-icon-connection" @click="handleViewRelated(scope.row)">关联</el-button>
                 </template>
             </el-table-column>
         </el-table>
-
         <el-pagination @current-change="handlePageChange" :current-page="pi" :page-size="ps" layout="total, prev, pager, next, jumper" :total="total" style="margin-top: 15px; text-align: center;"></el-pagination>
     </el-card>
 
@@ -51,7 +42,6 @@
                         <el-table-column prop="visitTime" label="来访时间" width="120"></el-table-column>
                         <el-table-column prop="visitForWhat" label="目的"></el-table-column>
                         <el-table-column prop="liaisonMan.name" label="接待人" width="100"></el-table-column>
-                        <el-table-column prop="state" label="状态" width="80"></el-table-column>
                     </el-table>
                 </div>
                 <div v-else class="empty-text">暂无关联来访记录</div>
@@ -62,20 +52,14 @@
                         <el-table-column prop="name" label="合同名称"></el-table-column>
                         <el-table-column prop="totalPrice" label="金额" width="100"></el-table-column>
                         <el-table-column prop="createTime" label="签订时间" width="160"></el-table-column>
-                        <el-table-column prop="state" label="状态" width="80">
-                            <template slot-scope="scope">{{scope.row.state===1?'已生效':'待审核'}}</template>
-                        </el-table-column>
                     </el-table>
                 </div>
                 <div v-else class="empty-text">暂无关联合同记录</div>
             </el-tab-pane>
         </el-tabs>
-        <span slot="footer">
-            <el-button @click="relatedVisible = false">关 闭</el-button>
-        </span>
+        <span slot="footer"><el-button @click="relatedVisible = false">关 闭</el-button></span>
     </el-dialog>
 </div>
-
 <script>
     new Vue({
         el: '#app',
@@ -94,11 +78,9 @@
                 });
             },
             handlePageChange(val) { this.pi = val; this.loadData(); },
-            // 查看关联信息
             handleViewRelated(row) {
                 axios.get('/keyContact/getRelatedInfo', { params: { contactId: row.id } }).then(res => {
-                    this.relatedInfo = res.data;
-                    this.relatedVisible = true;
+                    this.relatedInfo = res.data; this.relatedVisible = true;
                 });
             }
         }

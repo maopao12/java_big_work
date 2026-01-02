@@ -11,7 +11,6 @@
     <style>
         body { margin: 10px; background-color: #fff; }
         .el-table .cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .info-card { margin-bottom: 10px; }
         .empty-text { text-align: center; color: #909399; padding: 20px; }
     </style>
 </head>
@@ -30,16 +29,23 @@
             <el-table-column prop="gender" label="性别" width="50"></el-table-column>
             <el-table-column prop="post" label="职务" width="100"></el-table-column>
             <el-table-column prop="phone" label="电话" width="120"></el-table-column>
-            <el-table-column prop="isPrimaryContact" label="主要" width="70">
+
+            <el-table-column prop="isPrimaryContact" label="主要" width="70" align="center">
                 <template slot-scope="scope">
                     <el-tag size="mini" :type="scope.row.isPrimaryContact === '是' ? 'success' : 'info'">{{ scope.row.isPrimaryContact }}</el-tag>
                 </template>
             </el-table-column>
-            <el-table-column label="操作" width="250" align="center" fixed="right">
+
+            <el-table-column label="关联信息" width="80" align="center">
                 <template slot-scope="scope">
-                    <el-button size="mini" icon="el-icon-search" @click="handleViewRelated(scope.row)">关联记录</el-button>
-                    <el-button size="mini" type="primary" @click="handleEdit(scope.row)">编辑</el-button>
-                    <el-button size="mini" type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+                    <el-button size="mini" type="text" icon="el-icon-connection" @click="handleViewRelated(scope.row)">查看</el-button>
+                </template>
+            </el-table-column>
+
+            <el-table-column label="操作" width="150" align="center" fixed="right">
+                <template slot-scope="scope">
+                    <el-button size="mini" type="primary" icon="el-icon-edit" @click="handleEdit(scope.row)"></el-button>
+                    <el-button size="mini" type="danger" icon="el-icon-delete" @click="handleDelete(scope.row.id)"></el-button>
                 </template>
             </el-table-column>
         </el-table>
@@ -56,19 +62,11 @@
             </el-form-item>
             <el-row>
                 <el-col :span="12"><el-form-item label="姓名"><el-input v-model="form.name"></el-input></el-form-item></el-col>
-                <el-col :span="12">
-                    <el-form-item label="性别">
-                        <el-radio-group v-model="form.gender"><el-radio label="男">男</el-radio><el-radio label="女">女</el-radio></el-radio-group>
-                    </el-form-item>
-                </el-col>
+                <el-col :span="12"><el-form-item label="性别"><el-radio-group v-model="form.gender"><el-radio label="男">男</el-radio><el-radio label="女">女</el-radio></el-radio-group></el-form-item></el-col>
             </el-row>
             <el-row>
                 <el-col :span="12"><el-form-item label="出生日期"><el-date-picker v-model="form.birthday" type="date" placeholder="选择日期" style="width: 100%;"></el-date-picker></el-form-item></el-col>
-                <el-col :span="12">
-                    <el-form-item label="婚姻状况">
-                        <el-select v-model="form.maritalStatus" placeholder="请选择" style="width: 100%;"><el-option label="未知" value="未知"></el-option><el-option label="未婚" value="未婚"></el-option><el-option label="已婚" value="已婚"></el-option><el-option label="离异" value="离异"></el-option></el-select>
-                    </el-form-item>
-                </el-col>
+                <el-col :span="12"><el-form-item label="婚姻状况"><el-select v-model="form.maritalStatus" placeholder="请选择" style="width: 100%;"><el-option label="未知" value="未知"></el-option><el-option label="未婚" value="未婚"></el-option><el-option label="已婚" value="已婚"></el-option><el-option label="离异" value="离异"></el-option></el-select></el-form-item></el-col>
             </el-row>
             <el-row>
                 <el-col :span="12"><el-form-item label="职务"><el-input v-model="form.post"></el-input></el-form-item></el-col>
@@ -77,14 +75,9 @@
             <el-form-item label="个人爱好"><el-input v-model="form.hobbies"></el-input></el-form-item>
             <el-form-item label="联系电话"><el-input v-model="form.phone"></el-input></el-form-item>
             <el-form-item label="备注"><el-input type="textarea" v-model="form.remark" rows="2"></el-input></el-form-item>
-            <el-form-item label="主要联系人">
-                <el-switch v-model="form.isPrimaryContact" active-value="是" inactive-value="否"></el-switch>
-            </el-form-item>
+            <el-form-item label="主要联系人"><el-switch v-model="form.isPrimaryContact" active-value="是" inactive-value="否"></el-switch></el-form-item>
         </el-form>
-        <span slot="footer">
-            <el-button @click="dialogVisible = false">取 消</el-button>
-            <el-button type="primary" @click="save">确 定</el-button>
-        </span>
+        <span slot="footer"><el-button @click="dialogVisible = false">取 消</el-button><el-button type="primary" @click="save">确 定</el-button></span>
     </el-dialog>
 
     <el-dialog title="关联业务记录" :visible.sync="relatedVisible" width="60%">
@@ -114,9 +107,7 @@
                 <div v-else class="empty-text">暂无关联合同记录</div>
             </el-tab-pane>
         </el-tabs>
-        <span slot="footer">
-            <el-button @click="relatedVisible = false">关 闭</el-button>
-        </span>
+        <span slot="footer"><el-button @click="relatedVisible = false">关 闭</el-button></span>
     </el-dialog>
 </div>
 
@@ -126,12 +117,8 @@
         data() {
             return {
                 loading: false, tableData: [], total: 0, pi: 1, ps: 8, searchKey: '',
-                dialogVisible: false, formTitle: '', form: {},
-                clientList: [], selectedClientIndex: null,
-
-                // 关联弹窗数据
-                relatedVisible: false,
-                relatedInfo: { visits: [], contracts: [] }
+                dialogVisible: false, formTitle: '新增关键人', form: {}, clientList: [], selectedClientIndex: null,
+                relatedVisible: false, relatedInfo: { visits: [], contracts: [] }
             }
         },
         mounted() { this.loadData(); this.loadClients(); },
@@ -156,28 +143,14 @@
             },
             save() {
                 if(this.selectedClientIndex === null || this.selectedClientIndex === -1) return this.$message.warning("请选择所属客户");
-                if(!this.form.post) this.form.post = '未知';
-                if(!this.form.maritalStatus) this.form.maritalStatus = '未知';
-                if(!this.form.hobbies) this.form.hobbies = '未知';
-                if(!this.form.remark) this.form.remark = '未知';
+                if(!this.form.post) this.form.post = '未知'; if(!this.form.maritalStatus) this.form.maritalStatus = '未知'; if(!this.form.hobbies) this.form.hobbies = '未知'; if(!this.form.remark) this.form.remark = '未知';
                 this.form.client = this.clientList[this.selectedClientIndex];
-                axios.post('/keyContact/save', this.form).then(res => {
-                    if(res.data === 'ok') { this.$message.success("保存成功"); this.dialogVisible = false; this.loadData(); }
-                    else { this.$message.error(res.data); }
-                });
+                axios.post('/keyContact/save', this.form).then(res => { if(res.data === 'ok') { this.$message.success("保存成功"); this.dialogVisible = false; this.loadData(); } else { this.$message.error(res.data); } });
             },
-            handleDelete(id) {
-                this.$confirm('确定删除?', '提示').then(() => {
-                    axios.post('/keyContact/delete', id, { headers: { 'Content-Type': 'application/json' } }).then(res => {
-                        if(res.data === 'ok') { this.$message.success("删除成功"); this.loadData(); }
-                    });
-                });
-            },
-            // 【新增】查看关联信息
+            handleDelete(id) { this.$confirm('确定删除?', '提示').then(() => { axios.post('/keyContact/delete', id, { headers: { 'Content-Type': 'application/json' } }).then(res => { if(res.data === 'ok') { this.$message.success("删除成功"); this.loadData(); } }); }); },
             handleViewRelated(row) {
                 axios.get('/keyContact/getRelatedInfo', { params: { contactId: row.id } }).then(res => {
-                    this.relatedInfo = res.data;
-                    this.relatedVisible = true;
+                    this.relatedInfo = res.data; this.relatedVisible = true;
                 });
             }
         }

@@ -2,9 +2,7 @@ package com.example.javabigwork.entity.keyContact;
 
 import com.example.javabigwork.contract.ContractRepository;
 import com.example.javabigwork.entity.client.ClientRepository;
-import com.example.javabigwork.entity.clientVisitInfo.ClientVisitInfo;
 import com.example.javabigwork.entity.clientVisitInfo.ClientVisitRepository;
-import com.example.javabigwork.entity.contract.Contract;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -26,12 +24,10 @@ public class KeyContactController {
     private KeyContactRepository keyContactRepository;
     @Autowired
     private ClientRepository clientRepository;
-
-    // 【新增注入】用于查关联信息
     @Autowired
-    private ClientVisitRepository clientVisitRepository;
+    private ClientVisitRepository clientVisitRepository; // 新增注入
     @Autowired
-    private ContractRepository contractRepository;
+    private ContractRepository contractRepository;       // 新增注入
 
     @PostMapping("/save")
     public String saveKeyContact(@RequestBody KeyContact keyContact) {
@@ -40,6 +36,7 @@ public class KeyContactController {
             if(keyContact.getClient() != null && keyContact.getClient().getName() != null){
                 keyContact.setClient(clientRepository.findByName(keyContact.getClient().getName()));
             }
+            // 默认为正常，但在合同/来访模块调用时会根据身份覆盖此状态
             if(keyContact.getState() == null) keyContact.setState("正常");
 
             keyContactRepository.save(keyContact);
@@ -58,27 +55,15 @@ public class KeyContactController {
 
     @GetMapping("/getByClientId")
     public List<KeyContact> getByClientId(@RequestParam Integer clientId) {
-        // 只查正常的
-        return keyContactRepository.findByClientIdAndState(clientId, "正常");
+        return keyContactRepository.findByClientId(clientId);
     }
 
-    /**
-     * 【新增接口】查询该关键人物关联的来访记录和合同
-     */
+    // 【新增接口】获取关联信息
     @GetMapping("/getRelatedInfo")
     public Map<String, Object> getRelatedInfo(@RequestParam Integer contactId) {
         Map<String, Object> result = new HashMap<>();
-
-        // 查来访记录 (JPA自动生成的findByKeyContactId方法如果没有，我们下面去Repository加)
-        // 这里为了简单，我们用已有的Repository方法，如果没有就得去加。
-        // 为了稳妥，我们直接在 KeyContactRepository 里不用加，因为 Contract 和 VisitInfo 实体里都有 KeyContact 字段
-        // 所以我们应该去 ContractRepository 和 ClientVisitRepository 里查
-
-        List<ClientVisitInfo> visits = clientVisitRepository.findByKeyContactId(contactId);
-        List<Contract> contracts = contractRepository.findByKeyContactId(contactId);
-
-        result.put("visits", visits);
-        result.put("contracts", contracts);
+        result.put("visits", clientVisitRepository.findByKeyContactId(contactId));
+        result.put("contracts", contractRepository.findByKeyContactId(contactId));
         return result;
     }
 

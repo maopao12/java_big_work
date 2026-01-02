@@ -8,16 +8,7 @@
     <script src="https://unpkg.com/element-ui/lib/index.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <script src="../lib/auth.js"></script>
-    <style>
-        body { margin: 10px; background-color: #fff; }
-        .contact-box {
-            border: 1px dashed #dcdfe6;
-            padding: 15px;
-            border-radius: 5px;
-            background-color: #fcfcfc;
-            margin-bottom: 20px;
-        }
-    </style>
+    <style> body { margin: 10px; background-color: #fff; } .contact-box { border: 1px dashed #dcdfe6; padding: 15px; border-radius: 5px; background-color: #fcfcfc; margin-bottom: 20px; } </style>
 </head>
 <body>
 <div id="app">
@@ -33,26 +24,17 @@
                     <el-table-column prop="name" label="合同名称"></el-table-column>
                     <el-table-column prop="client.name" label="客户名称"></el-table-column>
                     <el-table-column label="签订人" width="140">
-                        <template slot-scope="scope">
-                            <el-tag size="mini" type="info" v-if="scope.row.keyContact">{{ scope.row.keyContact.name }}</el-tag>
-                            <span v-else style="color:#ccc">未关联</span>
-                        </template>
+                        <template slot-scope="scope"><el-tag size="mini" type="info" v-if="scope.row.keyContact">{{ scope.row.keyContact.name }}</el-tag><span v-else style="color:#ccc">未关联</span></template>
                     </el-table-column>
                     <el-table-column prop="principal.name" label="负责人"></el-table-column>
                     <el-table-column prop="totalPrice" label="总金额"></el-table-column>
                     <el-table-column prop="createTime" label="签订日期" width="160"></el-table-column>
-                    <el-table-column prop="state" label="状态" width="100">
-                        <template slot-scope="scope"><el-tag type="success">已生效</el-tag></template>
-                    </el-table-column>
+                    <el-table-column prop="state" label="状态" width="100"><template slot-scope="scope"><el-tag type="success">已生效</el-tag></template></el-table-column>
                     <el-table-column label="操作" width="150" align="center">
-                        <template slot-scope="scope">
-                            <el-button size="mini" type="primary" @click="handleEdit(scope.row)">编辑</el-button>
-                            <el-button size="mini" type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
-                        </template>
+                        <template slot-scope="scope"><el-button size="mini" type="primary" @click="handleEdit(scope.row)">编辑</el-button><el-button size="mini" type="danger" @click="handleDelete(scope.row.id)">删除</el-button></template>
                     </el-table-column>
                 </el-table>
             </el-tab-pane>
-
             <el-tab-pane label="待审核合同" name="pending">
                 <span slot="label">待审核合同 <el-badge :value="pendingTotal" class="item" v-if="pendingTotal>0" type="danger"></el-badge></span>
                 <el-alert title="以下是员工提交的合同，请审核" type="info" show-icon :closable="false" style="margin-bottom: 10px;"></el-alert>
@@ -66,10 +48,7 @@
                     <el-table-column prop="totalPrice" label="总金额"></el-table-column>
                     <el-table-column prop="createTime" label="签订日期" width="160"></el-table-column>
                     <el-table-column label="操作" width="200" align="center">
-                        <template slot-scope="scope">
-                            <el-button size="mini" type="success" @click="audit(scope.row.id, 'pass')">通过</el-button>
-                            <el-button size="mini" type="danger" @click="audit(scope.row.id, 'reject')">驳回</el-button>
-                        </template>
+                        <template slot-scope="scope"><el-button size="mini" type="success" @click="audit(scope.row.id, 'pass')">通过</el-button><el-button size="mini" type="danger" @click="audit(scope.row.id, 'reject')">驳回</el-button></template>
                     </el-table-column>
                 </el-table>
             </el-tab-pane>
@@ -81,25 +60,13 @@
         <el-form :model="form" label-width="100px" size="small">
             <el-row :gutter="20">
                 <el-col :span="12"><el-form-item label="合同名称"><el-input v-model="form.name"></el-input></el-form-item></el-col>
-                <el-col :span="12">
-                    <el-form-item label="选择客户">
-                        <el-select v-model="selectedClientIndex" filterable placeholder="请选择客户" style="width: 100%;" @change="onClientChange">
-                            <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="index"></el-option>
-                        </el-select>
-                    </el-form-item>
-                </el-col>
+                <el-col :span="12"><el-form-item label="选择客户"><el-select v-model="selectedClientIndex" filterable placeholder="请选择客户" style="width: 100%;" @change="onClientChange"><el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="index"></el-option></el-select></el-form-item></el-col>
             </el-row>
-
             <el-form-item label="签订人" required v-if="selectedClientIndex !== null">
                 <div class="contact-box">
-                    <el-radio-group v-model="contactMode" style="margin-bottom: 15px;">
-                        <el-radio label="exist">选择已有人物</el-radio>
-                        <el-radio label="new">新增关键人物</el-radio>
-                    </el-radio-group>
+                    <el-radio-group v-model="contactMode" style="margin-bottom: 15px;"><el-radio label="exist">选择已有人物</el-radio><el-radio label="new">新增关键人物</el-radio></el-radio-group>
                     <div v-if="contactMode === 'exist'">
-                        <el-select v-model="selectedContactId" placeholder="请选择该公司的关键人物" style="width: 100%;">
-                            <el-option v-for="c in contactList" :key="c.id" :label="c.name + ' (' + (c.post||'无职位') + ')'" :value="c.id"></el-option>
-                        </el-select>
+                        <el-select v-model="selectedContactId" placeholder="请选择该公司的关键人物" style="width: 100%;"><el-option v-for="c in contactList" :key="c.id" :label="c.name + ' (' + (c.post||'无职位') + ')'" :value="c.id"></el-option></el-select>
                         <div v-if="contactList.length===0" style="color: #F56C6C; font-size: 12px; margin-top: 5px;">该公司暂无关键人物，请选择“新增”</div>
                     </div>
                     <div v-if="contactMode === 'new'">
@@ -111,44 +78,19 @@
                             <el-col :span="12"><el-date-picker v-model="newContact.birthday" type="date" placeholder="生日 (必填)" value-format="yyyy-MM-dd" style="width: 100%;"></el-date-picker></el-col>
                             <el-col :span="12"><el-input v-model="newContact.phone" placeholder="电话"></el-input></el-col>
                         </el-row>
-
                         <el-row :gutter="20" style="margin-top: 10px;">
-                            <el-col :span="8">
-                                <el-input v-model="newContact.post" placeholder="职位/职务"></el-input>
-                            </el-col>
-                            <el-col :span="8">
-                                <el-select v-model="newContact.maritalStatus" placeholder="婚姻状况" style="width: 100%;">
-                                    <el-option label="未婚" value="未婚"></el-option>
-                                    <el-option label="已婚" value="已婚"></el-option>
-                                    <el-option label="离异" value="离异"></el-option>
-                                </el-select>
-                            </el-col>
-                            <el-col :span="8">
-                                <el-input v-model="newContact.hobbies" placeholder="个人爱好"></el-input>
-                            </el-col>
+                            <el-col :span="8"><el-input v-model="newContact.post" placeholder="职位/职务"></el-input></el-col>
+                            <el-col :span="8"><el-select v-model="newContact.maritalStatus" placeholder="婚姻状况"><el-option label="未婚" value="未婚"></el-option><el-option label="已婚" value="已婚"></el-option><el-option label="离异" value="离异"></el-option></el-select></el-col>
+                            <el-col :span="8"><el-input v-model="newContact.hobbies" placeholder="个人爱好"></el-input></el-col>
                         </el-row>
-
                         <el-row :gutter="20" style="margin-top: 10px;">
-                            <el-col :span="24">
-                                <span style="font-size:12px; color:#606266; margin-right:10px;">是否为主要联系人:</span>
-                                <el-radio-group v-model="newContact.isPrimaryContact">
-                                    <el-radio label="是">是</el-radio>
-                                    <el-radio label="否">否</el-radio>
-                                </el-radio-group>
-                            </el-col>
+                            <el-col :span="24"><span style="font-size:12px; color:#606266; margin-right:10px;">是否为主要联系人:</span><el-radio-group v-model="newContact.isPrimaryContact"><el-radio label="是">是</el-radio><el-radio label="否">否</el-radio></el-radio-group></el-col>
                         </el-row>
                     </div>
                 </div>
             </el-form-item>
-
             <el-row :gutter="20">
-                <el-col :span="12">
-                    <el-form-item label="所属片区">
-                        <el-select v-model="selectedAreaId" placeholder="请选择片区" style="width: 100%;">
-                            <el-option v-for="item in areaList" :key="item.id" :label="item.name" :value="item.id"></el-option>
-                        </el-select>
-                    </el-form-item>
-                </el-col>
+                <el-col :span="12"><el-form-item label="所属片区"><el-select v-model="selectedAreaId" placeholder="请选择片区" style="width: 100%;"><el-option v-for="item in areaList" :key="item.id" :label="item.name" :value="item.id"></el-option></el-select></el-form-item></el-col>
                 <el-col :span="12"><el-form-item label="总金额"><el-input v-model="form.totalPrice" type="number"></el-input></el-form-item></el-col>
             </el-row>
             <el-row :gutter="20">
@@ -157,10 +99,7 @@
             </el-row>
             <el-form-item label="合同内容"><el-input type="textarea" v-model="form.content" rows="3"></el-input></el-form-item>
         </el-form>
-        <span slot="footer" class="dialog-footer">
-            <el-button @click="dialogVisible = false">取 消</el-button>
-            <el-button type="primary" @click="save">确 定</el-button>
-        </span>
+        <span slot="footer" class="dialog-footer"><el-button @click="dialogVisible = false">取 消</el-button><el-button type="primary" @click="save">确 定</el-button></span>
     </el-dialog>
 </div>
 <script>
@@ -169,11 +108,8 @@
         data() {
             return {
                 loading: false, activeTab: 'formal', tableData: [], total: 0, pi: 1, ps: 8, searchKey: '', pendingData: [], pendingTotal: 0,
-                dialogVisible: false, formTitle: '新增合同',
-                form: { id: 0, name: '', totalPrice: '', createTime: '', endTime: '', content: '', client: null, area: null, keyContact: null },
-                clientList: [], areaList: [], selectedClientIndex: null, selectedAreaId: null,
-                contactMode: 'exist', contactList: [], selectedContactId: null,
-                newContact: { id: 0, name: '', gender: '男', birthday: '', phone: '', post: '', hobbies: '', maritalStatus: '', isPrimaryContact: '否' }
+                dialogVisible: false, formTitle: '新增合同', form: {}, clientList: [], areaList: [], selectedClientIndex: null, selectedAreaId: null,
+                contactMode: 'exist', contactList: [], selectedContactId: null, newContact: { id: 0, name: '', gender: '男', birthday: '', phone: '', post: '', hobbies: '', maritalStatus: '', isPrimaryContact: '否' }
             }
         },
         mounted() { this.loadData(); this.loadPending(); this.loadOptions(); },
@@ -190,30 +126,20 @@
                     this.pendingData = res.data.content; this.pendingTotal = res.data.totalElements;
                 });
             },
-            loadOptions() {
-                axios.post('/client/getAll').then(res => this.clientList = res.data);
-                axios.get('/salesArea/getAll').then(res => this.areaList = res.data);
-            },
+            loadOptions() { axios.post('/client/getAll').then(res => this.clientList = res.data); axios.get('/salesArea/getAll').then(res => this.areaList = res.data); },
             onClientChange(index) {
                 let client = this.clientList[index];
-                if(client) {
-                    if(client.area) this.selectedAreaId = client.area.id;
-                    this.loadContacts(client.clientId);
-                }
+                if(client) { if(client.area) this.selectedAreaId = client.area.id; this.loadContacts(client.clientId); }
             },
             loadContacts(clientId) {
                 this.contactList = []; this.selectedContactId = null;
                 axios.get('/keyContact/getByClientId', { params: { clientId: clientId } }).then(res => {
-                    this.contactList = res.data;
-                    this.contactMode = this.contactList.length > 0 ? 'exist' : 'new';
+                    this.contactList = res.data; this.contactMode = this.contactList.length > 0 ? 'exist' : 'new';
                 });
             },
             handleAdd() {
-                this.formTitle = "新增合同";
-                this.form = { id: 0, name: '', totalPrice: '', createTime: new Date(), endTime: '', content: '', client: null, area: null };
-                this.selectedClientIndex = null; this.selectedAreaId = null;
-                this.contactMode = 'exist'; this.contactList = []; this.selectedContactId = null;
-                // 初始化包含 maritalStatus
+                this.formTitle = "新增合同"; this.form = { id: 0, name: '', totalPrice: '', createTime: new Date(), endTime: '', content: '', client: null, area: null };
+                this.selectedClientIndex = null; this.selectedAreaId = null; this.contactMode = 'exist'; this.contactList = []; this.selectedContactId = null;
                 this.newContact = { id: 0, name: '', gender: '男', birthday: '', phone: '', post: '', hobbies: '', maritalStatus: '', isPrimaryContact: '否' };
                 this.dialogVisible = true;
             },
@@ -222,8 +148,7 @@
                 if(row.client) {
                     this.selectedClientIndex = this.clientList.findIndex(c => c.clientId === row.client.clientId);
                     axios.get('/keyContact/getByClientId', { params: { clientId: row.client.clientId } }).then(res => {
-                        this.contactList = res.data;
-                        if(row.keyContact) { this.contactMode = 'exist'; this.selectedContactId = row.keyContact.id; }
+                        this.contactList = res.data; if(row.keyContact) { this.contactMode = 'exist'; this.selectedContactId = row.keyContact.id; }
                     });
                 }
                 if(row.area) this.selectedAreaId = row.area.id;
@@ -243,22 +168,14 @@
                     this.newContact.id = 0; submitForm.keyContact = this.newContact;
                 }
                 if(submitForm.endTime === '') submitForm.endTime = null;
-                axios.post('/contract/save', submitForm).then(res => {
-                    if (res.data.includes("成功")) { this.$message.success(res.data); this.dialogVisible = false; this.loadData(); this.loadPending(); }
-                    else { this.$message.error(res.data); }
-                });
+                axios.post('/contract/save', submitForm).then(res => { if (res.data.includes("成功")) { this.$message.success(res.data); this.dialogVisible = false; this.loadData(); this.loadPending(); } else { this.$message.error(res.data); } });
             },
-            handleDelete(id) {
-                this.$confirm('确定删除?', '提示', { type: 'warning' }).then(() => {
-                    axios.post('/contract/delete', id, { headers: { 'Content-Type': 'application/json' } }).then(res => { this.$message.success("删除成功"); this.loadData(); });
-                });
-            },
+            handleDelete(id) { this.$confirm('确定删除?', '提示', { type: 'warning' }).then(() => { axios.post('/contract/delete', id, { headers: { 'Content-Type': 'application/json' } }).then(res => { this.$message.success("删除成功"); this.loadData(); }); }); },
             audit(id, action) {
-                let msg = action === 'pass' ? '确定通过该合同?' : '确定驳回该合同?';
+                let msg = action === 'pass' ? '确定通过?' : '确定驳回?';
                 this.$confirm(msg, '审核', { type: 'info' }).then(() => {
                     axios.post('/contract/audit?action=' + action, id, { headers: { 'Content-Type': 'application/json' } }).then(res => {
-                        if(res.data === 'ok') { this.$message.success("操作成功"); this.loadPending(); this.loadData(); }
-                        else { this.$message.error("操作失败"); }
+                        if(res.data === 'ok') { this.$message.success("操作成功"); this.loadPending(); this.loadData(); } else { this.$message.error("操作失败"); }
                     });
                 });
             },
