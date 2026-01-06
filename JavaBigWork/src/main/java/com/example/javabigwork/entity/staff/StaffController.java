@@ -1,6 +1,6 @@
 package com.example.javabigwork.entity.staff;
 
-import com.example.javabigwork.util.SessionUtils; // 1. 引入工具类
+import com.example.javabigwork.util.SessionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.ArrayList;
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
@@ -20,9 +22,24 @@ public class StaffController {
     @Autowired
     private StaffRepository staffRepository;
 
+    /**
+     * 【关键修改】获取所有员工列表
+     * 改为返回 List<Map>，避免因关联对象(SalesArea)导致的无限递归死循环问题
+     */
     @GetMapping("/getAll")
-    public List<Staff> getAll() {
-        return staffRepository.findAll();
+    public List<Map<String, Object>> getAll() {
+        List<Staff> staffList = staffRepository.findAll();
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        for (Staff staff : staffList) {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", staff.getId());
+            map.put("name", staff.getName());
+            map.put("post", staff.getPost()); // 前端显示职位需要用到
+            // 如果还需要其他字段，可以在这里继续 map.put("key", value)
+            result.add(map);
+        }
+        return result;
     }
 
     @PostMapping("/save")
@@ -84,38 +101,30 @@ public class StaffController {
         }
     }
 
-    /**
-     * 【重点修复】用户修改密码
-     */
     @PostMapping("/changePassword")
     public String changePassword(@RequestBody Map<String, String> params, HttpServletRequest request) {
         try {
             String oldPass = params.get("oldPass");
             String newPass = params.get("newPass");
 
-            // 1. 使用 SessionUtils 获取当前登录用户 (兼容 Admin 和 Staff)
             Staff sessionStaff = SessionUtils.getCurrentStaff(request);
             if (sessionStaff == null) {
                 return "登录已过期，请重新登录";
             }
 
-            // 2. 重新查库确保数据最新
             Staff dbStaff = staffRepository.findById(sessionStaff.getId());
             if (dbStaff == null) {
                 return "用户不存在";
             }
 
-            // 3. 校验旧密码
             if (!dbStaff.getPassword().equals(oldPass)) {
                 return "原密码错误";
             }
 
-            // 4. 更新密码
             dbStaff.setPassword(newPass);
             dbStaff.setLastUpdateTime(new Date());
             staffRepository.save(dbStaff);
 
-            // 5. 更新 Session (这里需要根据角色更新对应的 Key)
             if ("管理员".equals(dbStaff.getPost())) {
                 request.getSession().setAttribute(SessionUtils.KEY_ADMIN, dbStaff);
             } else {

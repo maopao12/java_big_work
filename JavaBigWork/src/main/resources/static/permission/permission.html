@@ -80,7 +80,6 @@
             loading: false,
 
             // 定义我们要管理的4个模块
-            // moduleName 对应数据库存储的字符串，moduleLabel 是页面显示的中文
             permissionList: [
                 { moduleName: 'client',    moduleLabel: '客户档案管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
                 { moduleName: 'salesArea', moduleLabel: '销售片区管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
@@ -95,7 +94,14 @@
             // 加载所有员工，供下拉框选择
             loadStaff() {
                 axios.get('/staff/getAll').then(res => {
+                    console.log("员工数据返回:", res.data); // 【调试】看这里有没有数据
                     this.staffList = res.data;
+                    if(this.staffList.length === 0){
+                        this.$message.warning("未查询到员工数据，请检查数据库或后端");
+                    }
+                }).catch(err => {
+                    console.error("加载员工失败:", err);
+                    this.$message.error("加载员工列表失败，请按F12查看控制台");
                 });
             },
 
@@ -104,8 +110,7 @@
                 if(!this.currentStaffId) return;
                 this.loading = true;
 
-                // 我们要发4次请求查4个模块（比较简单的做法）
-                // 使用 Promise.all 并发请求
+                // 并发请求获取4个模块的权限
                 let requests = this.permissionList.map(item => {
                     return axios.get('/permission/get', {
                         params: { staffId: this.currentStaffId, module: item.moduleName }
@@ -113,23 +118,24 @@
                 });
 
                 Promise.all(requests).then(results => {
-                    // results 是一个数组，对应上面的 requests
                     results.forEach((res, index) => {
                         let data = res.data;
-                        // data 就是后端返回的 ModulePermission 对象
-                        // 我们把数据库里的状态赋值给当前表格数据
-                        // 注意：后端如果返回 null (虽然控制器里写了new，但为了保险)
                         if(data) {
                             this.permissionList[index].canAdd = data.canAdd;
                             this.permissionList[index].canDelete = data.canDelete;
                             this.permissionList[index].canUpdate = data.canUpdate;
                             this.permissionList[index].canQuery = data.canQuery;
-                            // 还可以存一下id，但我们保存时主要靠 staffId 和 moduleName
+                        } else {
+                            // 如果数据库没记录，重置为false
+                            this.permissionList[index].canAdd = false;
+                            this.permissionList[index].canDelete = false;
+                            this.permissionList[index].canUpdate = false;
+                            this.permissionList[index].canQuery = false;
                         }
                     });
                     this.loading = false;
                 }).catch(err => {
-                    console.error(err);
+                    console.error("加载权限失败:", err);
                     this.$message.error("加载权限数据失败");
                     this.loading = false;
                 });
@@ -139,7 +145,6 @@
             saveAll() {
                 if(!this.currentStaffId) return;
 
-                // 循环发送保存请求
                 let saveRequests = this.permissionList.map(item => {
                     let postData = {
                         staffId: this.currentStaffId,
@@ -155,7 +160,7 @@
                 Promise.all(saveRequests).then(() => {
                     this.$message.success("所有权限保存成功！");
                 }).catch(err => {
-                    console.error(err);
+                    console.error("保存失败:", err);
                     this.$message.error("保存失败");
                 });
             }
