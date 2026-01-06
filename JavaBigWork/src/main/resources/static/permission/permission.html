@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>权限管理</title>
+    <link rel="stylesheet" href="../../lib/index.css">
+    <script src="../../lib/vue.js"></script>
+    <script src="../../lib/index.js"></script>
+    <script src="../../lib/axios.js"></script>
+    <style>
+        body { padding: 20px; background-color: #fff; }
+        .tips { color: #909399; font-size: 12px; margin-bottom: 20px; }
+        .box-card { width: 100%; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <el-card class="box-card">
+        <div slot="header">
+            <span>权限配置中心</span>
+        </div>
+
+        <el-row :gutter="20" style="margin-bottom: 20px;">
+            <el-col :span="8">
+                <el-select v-model="currentStaffId" placeholder="请选择要配置的员工" @change="loadPermissions" style="width: 100%">
+                    <el-option
+                            v-for="item in staffList"
+                            :key="item.id"
+                            :label="item.name + ' (' + item.post + ')'"
+                            :value="item.id">
+                    </el-option>
+                </el-select>
+            </el-col>
+            <el-col :span="16" style="line-height: 40px;">
+                <span class="tips" v-if="!currentStaffId">请先在左侧选择一名员工进行权限配置</span>
+                <span class="tips" v-else>正在配置员工 ID: {{currentStaffId}} 的权限</span>
+            </el-col>
+        </el-row>
+
+        <el-table :data="permissionList" border stripe v-loading="loading">
+            <el-table-column prop="moduleLabel" label="功能模块" width="200"></el-table-column>
+
+            <el-table-column label="新增权限" align="center">
+                <template slot-scope="scope">
+                    <el-checkbox v-model="scope.row.canAdd"></el-checkbox>
+                </template>
+            </el-table-column>
+
+            <el-table-column label="删除权限" align="center">
+                <template slot-scope="scope">
+                    <el-checkbox v-model="scope.row.canDelete"></el-checkbox>
+                </template>
+            </el-table-column>
+
+            <el-table-column label="修改权限" align="center">
+                <template slot-scope="scope">
+                    <el-checkbox v-model="scope.row.canUpdate"></el-checkbox>
+                </template>
+            </el-table-column>
+
+            <el-table-column label="查询/查看权限" align="center">
+                <template slot-scope="scope">
+                    <el-checkbox v-model="scope.row.canQuery"></el-checkbox>
+                </template>
+            </el-table-column>
+        </el-table>
+
+        <div style="margin-top: 20px; text-align: center;">
+            <el-button type="primary" @click="saveAll" :disabled="!currentStaffId" icon="el-icon-check">保存所有配置</el-button>
+        </div>
+    </el-card>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            staffList: [],      // 员工列表
+            currentStaffId: null, // 当前选中的员工ID
+            loading: false,
+
+            // 定义我们要管理的4个模块
+            // moduleName 对应数据库存储的字符串，moduleLabel 是页面显示的中文
+            permissionList: [
+                { moduleName: 'client',    moduleLabel: '客户档案管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
+                { moduleName: 'salesArea', moduleLabel: '销售片区管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
+                { moduleName: 'price',     moduleLabel: '销售报价管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
+                { moduleName: 'bid',       moduleLabel: '投标管理',    canAdd: false, canDelete: false, canUpdate: false, canQuery: false }
+            ]
+        },
+        created() {
+            this.loadStaff();
+        },
+        methods: {
+            // 加载所有员工，供下拉框选择
+            loadStaff() {
+                axios.get('/staff/getAll').then(res => {
+                    this.staffList = res.data;
+                });
+            },
+
+            // 当选中某个员工时，加载他在4个模块的权限
+            loadPermissions() {
+                if(!this.currentStaffId) return;
+                this.loading = true;
+
+                // 我们要发4次请求查4个模块（比较简单的做法）
+                // 使用 Promise.all 并发请求
+                let requests = this.permissionList.map(item => {
+                    return axios.get('/permission/get', {
+                        params: { staffId: this.currentStaffId, module: item.moduleName }
+                    });
+                });
+
+                Promise.all(requests).then(results => {
+                    // results 是一个数组，对应上面的 requests
+                    results.forEach((res, index) => {
+                        let data = res.data;
+                        // data 就是后端返回的 ModulePermission 对象
+                        // 我们把数据库里的状态赋值给当前表格数据
+                        // 注意：后端如果返回 null (虽然控制器里写了new，但为了保险)
+                        if(data) {
+                            this.permissionList[index].canAdd = data.canAdd;
+                            this.permissionList[index].canDelete = data.canDelete;
+                            this.permissionList[index].canUpdate = data.canUpdate;
+                            this.permissionList[index].canQuery = data.canQuery;
+                            // 还可以存一下id，但我们保存时主要靠 staffId 和 moduleName
+                        }
+                    });
+                    this.loading = false;
+                }).catch(err => {
+                    console.error(err);
+                    this.$message.error("加载权限数据失败");
+                    this.loading = false;
+                });
+            },
+
+            // 保存所有权限
+            saveAll() {
+                if(!this.currentStaffId) return;
+
+                // 循环发送保存请求
+                let saveRequests = this.permissionList.map(item => {
+                    let postData = {
+                        staffId: this.currentStaffId,
+                        moduleName: item.moduleName,
+                        canAdd: item.canAdd,
+                        canDelete: item.canDelete,
+                        canUpdate: item.canUpdate,
+                        canQuery: item.canQuery
+                    };
+                    return axios.post('/permission/save', postData);
+                });
+
+                Promise.all(saveRequests).then(() => {
+                    this.$message.success("所有权限保存成功！");
+                }).catch(err => {
+                    console.error(err);
+                    this.$message.error("保存失败");
+                });
+            }
+        }
+    })
+</script>
+</body>
+</html>

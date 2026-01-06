@@ -13,7 +13,6 @@
         html, body, #app, .el-container { height: 100%; margin: 0; padding: 0; }
         .el-header { background-color: #333; color: #fff; line-height: 60px; font-size: 20px; font-weight: bold; }
         iframe { border: none; }
-        /* 侧边栏样式微调 */
         .el-menu { border-right: none; }
     </style>
 </head>
@@ -85,6 +84,11 @@
                     <span slot="title">客户关键人物</span>
                 </el-menu-item>
 
+                <el-menu-item index="12">
+                    <i class="el-icon-s-tools"></i>
+                    <span slot="title">权限管理</span>
+                </el-menu-item>
+
                 <el-menu-item index="10">
                     <i class="el-icon-switch-button"></i>
                     <span slot="title">退出系统</span>
@@ -109,25 +113,24 @@
         el: '#app',
         data() {
             return {
-                // 默认激活 "数据驾驶舱" (index=0)
                 activeIndex: '0',
-                // 默认显示页面
                 srcPath: '/leader/welcome.html',
                 currentDate: new Date().toLocaleDateString(),
 
-
+                // 这里维护 index 对应的 iframe 地址
                 iframe_src: [
                     "/4_2saleManage/clientVisitManage_new.html",     // 1
                     "/4_2saleManage/saleChanceManage_new.html",      // 2
                     "/4_2saleManage/adminProduct.html",          // 3
                     "/4_2saleManage/salesGivePriceManage.html",  // 4
                     "/4_2saleManage/bidManage.html",             // 5
-                    "/leader/salesAreaManage_new.html",              // 6
+                    "/leader/salesAreaManage_new.html",          // 6
                     "/leader/clientManage.html",                 // 7
                     "/leader/contractManage.html",               // 8
                     "/leader/userManage.html",                   // 9
                     "",                                          // 10 (退出)
-                    "/leader/keyContactManage.html"              // 11
+                    "/leader/keyContactManage.html",             // 11
+                    "/permission/permission.html"                // 12 (权限管理，对应 index 12)
                 ]
             }
         },
@@ -144,7 +147,17 @@
                 }
                 else { // 其他业务页面
                     this.activeIndex = key;
+                    // 注意：你的 iframe_src 数组是 0-based 索引
+                    // 但你的菜单 index 比较乱 (1,2...9, 11, 10)
+                    // 所以我们最好用 if-else 或者 key 直接映射，防止数组越界错位
+                    // 为了稳妥，我这里改用 switch 或者是更安全的对象映射，但为了改动最小，沿用你之前的逻辑修正索引：
+
                     let idx = parseInt(key) - 1;
+                    // 原代码逻辑是 index-1 对应数组下标
+                    // index 1 -> arr[0]
+                    // index 11 -> arr[10]
+                    // index 12 -> arr[11] (刚好是我们新增的权限管理)
+
                     if (this.iframe_src[idx]) {
                         this.srcPath = this.iframe_src[idx];
                     }

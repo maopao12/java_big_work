@@ -1,33 +1,23 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Title</title>
+    <title>销售片区管理</title>
     <link rel="stylesheet" href="../../lib/index.css">
     <script src="../../lib/vue.js"></script>
     <script src="../../lib/index.js"></script>
     <script src="../../lib/axios.js"></script>
-    <script src="../../lib/jquery.js"></script>
-
     <link rel="stylesheet" href="salesArea.css">
 </head>
 <body>
 <div id="salesArea">
     <div class="dialogs">
-        <el-dialog
-                width="30%"
-                :visible.sync="newDialog"
-                :title="newTit">
-            <el-form
-                    label-position="right"
-                    label-width="120px">
-                <el-form-item
-                        label="名称">
-                    <el-input v-model="newSalesArea.name" ></el-input>
+        <el-dialog width="30%" :visible.sync="newDialog" :title="newTit">
+            <el-form label-position="right" label-width="120px">
+                <el-form-item label="名称">
+                    <el-input v-model="newSalesArea.name"></el-input>
                 </el-form-item>
-                <el-form-item
-                        label="上级部门">
+                <el-form-item label="上级部门">
                     <el-select v-model="newSalesArea.superiorDepartment" placeholder="请选择">
                         <el-option
                                 v-for="item in superiorDepartments"
@@ -37,84 +27,57 @@
                         </el-option>
                     </el-select>
                 </el-form-item>
-                <el-form-item
-                        label="创建时间">
-                    <el-date-picker
-                            type="date" placeholder="请选择"
-                            v-model="newSalesArea.createTime">
-                    </el-date-picker>
+                <el-form-item label="创建时间">
+                    <el-date-picker type="date" placeholder="请选择" v-model="newSalesArea.createTime"></el-date-picker>
                 </el-form-item>
-                <el-form-item
-                        label="备注">
-                    <el-input v-model="newSalesArea.remark" ></el-input>
+                <el-form-item label="备注">
+                    <el-input v-model="newSalesArea.remark"></el-input>
                 </el-form-item>
             </el-form>
             <div style="text-align: right">
-                <el-button @click="add_upt(newSalesArea);makeUnNew()" type="success">提交</el-button>
+                <el-button @click="add_upt" type="success">提交</el-button>
             </div>
         </el-dialog>
     </div>
+
     <el-row style="line-height: 100px">
         <el-col :offset="1" :span="4">
-            <el-button @click="makeNew(0)" type="success">新增</el-button>
+            <el-button v-if="permission.canAdd" @click="makeNew(0)" type="success">新增</el-button>
         </el-col>
         <el-col :offset="12" :span="4">
-            <el-input v-model="findCondition"></el-input>
+            <el-input v-model="findCondition" placeholder="请输入搜索条件"></el-input>
         </el-col>
         <el-col :span="3">
             <el-button @click="fin(1)" type="warning">查询</el-button>
         </el-col>
     </el-row>
 
-    <el-table
-            :data="salesAreas">
-        <el-table-column
-                width="180"
-                prop="id"
-                label="编号">
-        </el-table-column>
-        <el-table-column
-                width="180"
-                prop="name"
-                label="名称">
-        </el-table-column>
-        <el-table-column
-                width="180"
-                prop="superiorDepartment"
-                label="上级部门">
-        </el-table-column>
-        <el-table-column
-                width="180"
-                prop="staff.name"
-                label="片区负责人">
-        </el-table-column>
-        <el-table-column
-                width="180"
-                label="创建时间">
+    <el-table :data="salesAreas" v-loading="loading">
+        <el-table-column width="180" prop="id" label="编号"></el-table-column>
+        <el-table-column width="180" prop="name" label="名称"></el-table-column>
+        <el-table-column width="180" prop="superiorDepartment" label="上级部门"></el-table-column>
+
+        <el-table-column width="180" label="片区负责人">
             <template slot-scope="scope">
-                <el-date-picker
-                        style="width: 130px"
-                        disabled="true"
-                        type="date"
-                        size="mini"
-                        v-model="scope.row.createTime">
-                </el-date-picker>
+                {{ scope.row.principal ? scope.row.principal.name : '未分配' }}
             </template>
         </el-table-column>
-        <el-table-column
-                prop="remark"
-                label="备注">
-        </el-table-column>
-        <el-table-column
-                width="180"
-                label="操作"
-                fixed="right">
+
+        <el-table-column width="180" label="创建时间">
             <template slot-scope="scope">
-                <el-button @click="makeNew(scope.row)" type="primary" size="mini">编辑</el-button>
-                <el-button @click="del(scope.row.id)" type="danger" size="mini">删除</el-button>
+                <el-date-picker style="width: 130px" disabled type="date" size="mini" v-model="scope.row.createTime"></el-date-picker>
+            </template>
+        </el-table-column>
+        <el-table-column prop="remark" label="备注"></el-table-column>
+
+        <el-table-column width="180" label="操作" fixed="right">
+            <template slot-scope="scope">
+                <el-button v-if="permission.canUpdate" @click="makeNew(scope.row)" type="primary" size="mini">编辑</el-button>
+                <el-button v-if="permission.canDelete" @click="del(scope.row.id)" type="danger" size="mini">删除</el-button>
             </template>
         </el-table-column>
     </el-table>
+
     <el-pagination
             layout="prev, pager, next, total"
             page-size="5"
@@ -124,124 +87,118 @@
 </div>
 
 <script>
-    let vm = new Vue({
+    new Vue({
         el: '#salesArea',
         data: {
+            loading: false,
             newDialog: false,
             salesAreas: [],
-            newSalesArea: {staff: {id: null}},
+            // 注意：principal 结构要对应
+            newSalesArea: { principal: { id: null } },
             tot: 0,
-            findCondition: null,
-            newTit: null,
+            findCondition: '',
+            newTit: '',
             superiorDepartments: [
                 {name: '成套处'},
                 {name: '外贸处'},
                 {name: '销售处'}
-            ]
+            ],
+            // 权限控制对象
+            permission: {
+                canAdd: false,
+                canDelete: false,
+                canUpdate: false,
+                canQuery: false
+            }
         },
         created() {
-            data = {
-                findCondition: null,
-                pageNumber: 0,
-                pageSize: 5,
-            }
-            $.ajax({
-                url: 'http://localhost:8080/salesArea/get',
-                type: 'GET',
-                data: data,
-                success(result) {
-                    arr = result.content;
-                    for (var i = 0; i < arr.length; i++) {
-                        vm.salesAreas.push(arr[i])
-                    }
-                    vm.tot = result.totalElements
-                },
-                error() {
-                    console.log('init salesArea error')
-                }
-            })
+            this.loadPermission();
+            this.fin(1);
         },
         methods: {
+            // 1. 加载权限
+            loadPermission() {
+                axios.get('/permission/my?module=salesArea').then(res => {
+                    if(res.data) {
+                        this.permission = res.data;
+                    }
+                });
+            },
+
+            // 2. 打开弹窗
             makeNew(opt) {
-                this.newDialog = true
+                this.newDialog = true;
                 if (opt === 0) {
-                    this.newTit = '新增'
+                    this.newTit = '新增';
                     this.newSalesArea = {
+                        id: 0,
                         name: null,
-                        staff: {
-                            id: null
-                        }
+                        principal: { id: null },
+                        createTime: new Date(),
+                        superiorDepartment: '',
+                        remark: ''
+                    };
+                } else {
+                    this.newTit = '编辑';
+                    // 深拷贝防止直接修改表格数据
+                    this.newSalesArea = JSON.parse(JSON.stringify(opt));
+                    // 确保 principal 对象存在，避免报错
+                    if (!this.newSalesArea.principal) {
+                        this.newSalesArea.principal = { id: null };
                     }
                 }
-                else {
-                    this.newTit = '编辑'
-                    this.newSalesArea = opt
-                }
             },
-            makeUnNew() {
-                this.newDialog = false
-            },
-            add_upt(salesArea) {
-                $.ajax({
-                    url: 'http://localhost:8080/salesArea/save',
-                    type: 'POST',
-                    data: JSON.stringify(salesArea),
-                    contentType: "application/json",
-                    success(result) {
-                        vm.$message({
-                            message: '操作成功',
-                            type: 'success'
-                        });
-                        console.log(salesArea)
-                    },
-                    error() {
-                        console.log('add or upt error')
+
+            // 3. 提交 (新增/修改)
+            add_upt() {
+                axios.post('/salesArea/save', this.newSalesArea).then(res => {
+                    if (res.data === 'ok') {
+                        this.$message.success('操作成功');
+                        this.newDialog = false;
+                        this.fin(1);
+                    } else {
+                        this.$message.error(res.data);
                     }
-                })
+                }).catch(err => {
+                    console.error(err);
+                    this.$message.error('保存失败');
+                });
             },
+
+            // 4. 查询
             fin(pageNumber) {
-                this.salesAreas = []
-                data= {
-                    findCondition: vm.findCondition,
-                    pageNumber: pageNumber - 1,
-                    pageSize: 5,
-                }
-                $.ajax({
-                    url: 'http://localhost:8080/salesArea/get',
-                    type: 'GET',
-                    data: data,
-                    success(result) {
-                        arr = result.content;
-                        for (var i = 0; i < arr.length; i++) {
-                            vm.salesAreas.push(arr[i])
-                        }
-                        vm.tot = result.totalElements
-                    },
-                    error() {
-                        console.log('find salesArea error')
+                this.loading = true;
+                axios.get('/salesArea/get', {
+                    params: {
+                        findCondition: this.findCondition,
+                        pageNumber: pageNumber - 1,
+                        pageSize: 5
                     }
-                })
+                }).then(res => {
+                    this.salesAreas = res.data.content;
+                    this.tot = res.data.totalElements;
+                    this.loading = false;
+                }).catch(err => {
+                    console.error("查询失败", err);
+                    this.loading = false;
+                });
             },
+
+            // 5. 删除
             del(id) {
-                this.$alert('确认删除', {
-                    confirmButtonText: '确定',
-                    callback: action => {
-                        $.ajax({
-                            url: 'http://localhost:8080/salesArea/delete',
-                            type: 'POST',
-                            data: JSON.stringify(id),
-                            contentType: 'application/json',
-                            success(result) {
-                                vm.$message({
-                                    type: 'error',
-                                    message: '删除成功'
-                                })
-                            },
-                            error() {
-                                console.log('delete salesArea error')
-                            }
-                        })
-                    }
+                this.$confirm('确认删除?', '提示', { type: 'warning' }).then(() => {
+                    axios.post('/salesArea/delete', id, {
+                        headers: { 'Content-Type': 'application/json' }
+                    }).then(res => {
+                        if (res.data === 'ok') {
+                            this.$message.success('删除成功');
+                            this.fin(1);
+                        } else {
+                            this.$message.error(res.data);
+                        }
+                    }).catch(err => {
+                        this.$message.error('删除请求失败');
+                    });
                 });
             }
         }
