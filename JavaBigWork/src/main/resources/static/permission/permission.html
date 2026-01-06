@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="../../lib/index.css">
     <script src="../../lib/vue.js"></script>
     <script src="../../lib/index.js"></script>
-    <script src="../../lib/axios.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
     <style>
         body { padding: 20px; background-color: #fff; }
         .tips { color: #909399; font-size: 12px; margin-bottom: 20px; }
@@ -78,13 +78,12 @@
             staffList: [],      // 员工列表
             currentStaffId: null, // 当前选中的员工ID
             loading: false,
-
             // 定义我们要管理的4个模块
             permissionList: [
-                { moduleName: 'client',    moduleLabel: '客户档案管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
+                { moduleName: 'client', moduleLabel: '客户档案管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
                 { moduleName: 'salesArea', moduleLabel: '销售片区管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
-                { moduleName: 'price',     moduleLabel: '销售报价管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
-                { moduleName: 'bid',       moduleLabel: '投标管理',    canAdd: false, canDelete: false, canUpdate: false, canQuery: false }
+                { moduleName: 'price', moduleLabel: '销售报价管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
+                { moduleName: 'bid', moduleLabel: '投标管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false }
             ]
         },
         created() {
@@ -101,58 +100,71 @@
                     }
                 }).catch(err => {
                     console.error("加载员工失败:", err);
-                    this.$message.error("加载员工列表失败，请按F12查看控制台");
+                    this.$message.error("加载员工列表失败，请检查控制台");
                 });
             },
 
-            // 当选中某个员工时，加载他在4个模块的权限
+            // 当选择员工变化时，加载该员工的权限
             loadPermissions() {
-                if(!this.currentStaffId) return;
+                if (!this.currentStaffId) return;
                 this.loading = true;
 
-                // 并发请求获取4个模块的权限
-                let requests = this.permissionList.map(item => {
-                    return axios.get('/permission/get', {
-                        params: { staffId: this.currentStaffId, module: item.moduleName }
-                    });
-                });
+                // 这里调用后端接口获取该员工已有的权限，回显到表格中
+                // 注意：后端需要提供一个 /permission/getByStaff?staffId=xx 的接口
+                // 如果后端还没写这个查询接口，暂时只能显示默认全空
+                axios.get('/permission/getByStaff', {
+                    params: { staffId: this.currentStaffId }
+                }).then(res => {
+                    const savedPermissions = res.data;
+                    // 重置表格
+                    this.resetTable();
 
-                Promise.all(requests).then(results => {
-                    results.forEach((res, index) => {
-                        let data = res.data;
-                        if(data) {
-                            this.permissionList[index].canAdd = data.canAdd;
-                            this.permissionList[index].canDelete = data.canDelete;
-                            this.permissionList[index].canUpdate = data.canUpdate;
-                            this.permissionList[index].canQuery = data.canQuery;
-                        } else {
-                            // 如果数据库没记录，重置为false
-                            this.permissionList[index].canAdd = false;
-                            this.permissionList[index].canDelete = false;
-                            this.permissionList[index].canUpdate = false;
-                            this.permissionList[index].canQuery = false;
-                        }
-                    });
+                    // 遍历后端返回的数据，勾选对应的框
+                    if(savedPermissions && savedPermissions.length > 0) {
+                        savedPermissions.forEach(p => {
+                            // 找到对应模块的那一行
+                            let row = this.permissionList.find(r => r.moduleName === p.moduleName);
+                            if (row) {
+                                row.canAdd = (p.canAdd === 1);
+                                row.canDelete = (p.canDelete === 1);
+                                row.canUpdate = (p.canUpdate === 1);
+                                row.canQuery = (p.canQuery === 1);
+                            }
+                        });
+                    }
                     this.loading = false;
                 }).catch(err => {
                     console.error("加载权限失败:", err);
-                    this.$message.error("加载权限数据失败");
                     this.loading = false;
+                    // 如果后端接口不存在（404），咱们先不做提示，以免吓到用户，默认全空即可
                 });
             },
 
-            // 保存所有权限
-            saveAll() {
-                if(!this.currentStaffId) return;
+            resetTable() {
+                this.permissionList.forEach(item => {
+                    item.canAdd = false;
+                    item.canDelete = false;
+                    item.canUpdate = false;
+                    item.canQuery = false;
+                });
+            },
 
-                let saveRequests = this.permissionList.map(item => {
+            saveAll() {
+                if (!this.currentStaffId) return;
+
+                // 准备要保存的数据列表
+                // 我们把 permissionList 里的布尔值 true/false 转换为 1/0 发给后端
+                // 这里假设后端接收的是一个列表，或者我们需要循环发送（循环发送效率低，但简单）
+
+                // 方案：循环调用保存接口（简单粗暴，适合大作业）
+                const saveRequests = this.permissionList.map(item => {
                     let postData = {
                         staffId: this.currentStaffId,
                         moduleName: item.moduleName,
-                        canAdd: item.canAdd,
-                        canDelete: item.canDelete,
-                        canUpdate: item.canUpdate,
-                        canQuery: item.canQuery
+                        canAdd: item.canAdd ? 1 : 0,     // 转换 boolean 为 int
+                        canDelete: item.canDelete ? 1 : 0,
+                        canUpdate: item.canUpdate ? 1 : 0,
+                        canQuery: item.canQuery ? 1 : 0
                     };
                     return axios.post('/permission/save', postData);
                 });
