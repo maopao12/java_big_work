@@ -78,10 +78,8 @@
             staffList: [],      // 员工列表
             currentStaffId: null, // 当前选中的员工ID
             loading: false,
-            // 定义我们要管理的4个模块
+            // 【修改点】只保留需要管理的模块，去掉了 'client' 和 'salesArea'
             permissionList: [
-                { moduleName: 'client', moduleLabel: '客户档案管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
-                { moduleName: 'salesArea', moduleLabel: '销售片区管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
                 { moduleName: 'price', moduleLabel: '销售报价管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false },
                 { moduleName: 'bid', moduleLabel: '投标管理', canAdd: false, canDelete: false, canUpdate: false, canQuery: false }
             ]
@@ -93,14 +91,13 @@
             // 加载所有员工，供下拉框选择
             loadStaff() {
                 axios.get('/staff/getAll').then(res => {
-                    console.log("员工数据返回:", res.data); // 【调试】看这里有没有数据
                     this.staffList = res.data;
                     if(this.staffList.length === 0){
                         this.$message.warning("未查询到员工数据，请检查数据库或后端");
                     }
                 }).catch(err => {
                     console.error("加载员工失败:", err);
-                    this.$message.error("加载员工列表失败，请检查控制台");
+                    this.$message.error("加载员工列表失败");
                 });
             },
 
@@ -109,9 +106,6 @@
                 if (!this.currentStaffId) return;
                 this.loading = true;
 
-                // 这里调用后端接口获取该员工已有的权限，回显到表格中
-                // 注意：后端需要提供一个 /permission/getByStaff?staffId=xx 的接口
-                // 如果后端还没写这个查询接口，暂时只能显示默认全空
                 axios.get('/permission/getByStaff', {
                     params: { staffId: this.currentStaffId }
                 }).then(res => {
@@ -122,7 +116,7 @@
                     // 遍历后端返回的数据，勾选对应的框
                     if(savedPermissions && savedPermissions.length > 0) {
                         savedPermissions.forEach(p => {
-                            // 找到对应模块的那一行
+                            // 找到对应模块的那一行（如果后端返回了已删除模块的数据，这里find会返回undefined，自动忽略）
                             let row = this.permissionList.find(r => r.moduleName === p.moduleName);
                             if (row) {
                                 row.canAdd = (p.canAdd === 1);
@@ -136,7 +130,6 @@
                 }).catch(err => {
                     console.error("加载权限失败:", err);
                     this.loading = false;
-                    // 如果后端接口不存在（404），咱们先不做提示，以免吓到用户，默认全空即可
                 });
             },
 
@@ -152,16 +145,12 @@
             saveAll() {
                 if (!this.currentStaffId) return;
 
-                // 准备要保存的数据列表
-                // 我们把 permissionList 里的布尔值 true/false 转换为 1/0 发给后端
-                // 这里假设后端接收的是一个列表，或者我们需要循环发送（循环发送效率低，但简单）
-
-                // 方案：循环调用保存接口（简单粗暴，适合大作业）
+                // 循环保存当前列表中的模块权限
                 const saveRequests = this.permissionList.map(item => {
                     let postData = {
                         staffId: this.currentStaffId,
                         moduleName: item.moduleName,
-                        canAdd: item.canAdd ? 1 : 0,     // 转换 boolean 为 int
+                        canAdd: item.canAdd ? 1 : 0,
                         canDelete: item.canDelete ? 1 : 0,
                         canUpdate: item.canUpdate ? 1 : 0,
                         canQuery: item.canQuery ? 1 : 0

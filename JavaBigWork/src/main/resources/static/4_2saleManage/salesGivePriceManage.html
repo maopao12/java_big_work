@@ -36,10 +36,13 @@
         <el-table :data="tableData" border stripe style="width: 100%" v-loading="loading">
             <el-table-column prop="equipment.name" label="设备名称"></el-table-column>
             <el-table-column prop="client.name" label="客户名称"></el-table-column>
-            <el-table-column prop="totalPrice" label="总报价" width="120">
-                <template slot-scope="scope">¥ {{scope.row.totalPrice}}</template>
+
+            <el-table-column prop="price" label="总报价" width="120">
+                <template slot-scope="scope">¥ {{scope.row.price}}</template>
             </el-table-column>
-            <el-table-column prop="givePriceTime" label="报价时间" width="120"></el-table-column>
+
+            <el-table-column prop="time" label="报价时间" width="120"></el-table-column>
+
             <el-table-column prop="remark" label="备注"></el-table-column>
 
             <el-table-column label="操作" width="180" align="center">
@@ -66,12 +69,15 @@
                     <el-option v-for="(item, index) in clientList" :key="index" :label="item.name" :value="item.clientId"></el-option>
                 </el-select>
             </el-form-item>
+
             <el-form-item label="总报价">
-                <el-input v-model="form.totalPrice" type="number"></el-input>
+                <el-input v-model="form.price" type="number"></el-input>
             </el-form-item>
+
             <el-form-item label="报价时间">
-                <el-date-picker v-model="form.givePriceTime" type="date" value-format="yyyy-MM-dd" placeholder="选择日期" style="width: 100%;"></el-date-picker>
+                <el-date-picker v-model="form.time" type="date" value-format="yyyy-MM-dd" placeholder="选择日期" style="width: 100%;"></el-date-picker>
             </el-form-item>
+
             <el-form-item label="备注">
                 <el-input type="textarea" v-model="form.remark"></el-input>
             </el-form-item>
@@ -120,11 +126,13 @@
                 loading: false,
                 tableData: [], total: 0, pi: 1, ps: 8,
                 searchEquipment: '', searchClient: '',
-                dialogVisible: false, formTitle: '', form: {},
+                dialogVisible: false, formTitle: '',
+                // 【修改点5：初始化 form 数据名称也改为 price 和 time】
+                form: { id: 0, price: '', time: '', remark: '' },
+
                 equipList: [], clientList: [], selectedEquipId: null, selectedClientId: null,
                 myPerm: { canQuery: false, canAdd: false, canUpdate: false, canDelete: false },
 
-                // 【核心修复】直接读取 sessionStorage，不再被后端返回干扰
                 isAdmin: sessionStorage.getItem('currentRole') === 'admin',
 
                 permDialogVisible: false, staffList: [], targetStaffId: null,
@@ -135,7 +143,6 @@
             this.checkLoginStatus();
             this.loadOptions();
 
-            // 只有身份确认为 admin 时，才去加载员工列表
             if (this.isAdmin) {
                 this.loadStaffList();
             }
@@ -154,7 +161,6 @@
 
             loadStaffList() {
                 axios.get('/staff/getAll').then(res => {
-                    // 【过滤管理员】只保留普通员工
                     this.staffList = res.data.filter(item => item.post !== '管理员');
                 });
             },
@@ -188,7 +194,8 @@
 
             handleAdd() {
                 this.formTitle = "新增报价";
-                this.form = { id: 0, totalPrice: '', givePriceTime: '', remark: '' };
+                // 【修改点6：新建数据时使用正确的字段名】
+                this.form = { id: 0, price: '', time: '', remark: '' };
                 this.selectedEquipId = null;
                 this.selectedClientId = null;
                 this.dialogVisible = true;
